@@ -3,7 +3,7 @@
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 Versionsnummern setzt `scripts/release.py`, nie die Hand.
 
-## [Unveröffentlicht]
+## [0.4.3] – 2026-11-29
 
 ### Behoben
 - **AppImage startet auf Fedora Kinoite** (und anderen schlanken Systemen):
