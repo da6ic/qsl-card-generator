@@ -63,6 +63,7 @@ from .desktop import (  # noqa: F401  (ICON_SIZES/load_icon: Tests, Altnamen)
 from .help import HelpWindow, open_help
 from .menu import MenuActions, MenuBar
 from .preview import PreviewTable
+from .responsive import Columns, fit_to_screen
 from .scrollframe import ScrollableFrame
 from .sections import (
     SENDER_LABELS,
@@ -131,6 +132,9 @@ UPPERCASE_SENDER_FIELDS = ("callsign", "locator", "dok")
 # Absender-Blocks, damit ein geladenes Bild die linke Spalte (und damit das
 # Fenster) nicht höher zieht.
 THUMB_MAX = (340, 210)
+# Kleinste Fenstergröße; bis dahin bleibt alles les- und bedienbar (Test:
+# tests/test_responsive.py).
+WINDOW_MIN = (440, 360)
 
 # Auto-Sync der Config
 SAVE_DEBOUNCE_MS = 600  # Verzögerung nach der letzten Änderung vor dem Speichern
@@ -145,8 +149,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("QSL-Karten-Generator")
-        self.geometry("1000x780")
-        self.minsize(720, 480)
+        self.geometry(fit_to_screen(self, 1000, 780))
+        self.minsize(*WINDOW_MIN)
 
         def schedule(fn, *args):
             self.after(0, fn, *args)
@@ -358,7 +362,12 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
                 child.configure(style="NavHint.TLabel")
             else:
                 child.configure(style="NavRequired.TLabel")
-        self.required_legend.pack(side="left", padx=(theme.PAD_SECTION * 2, 0))
+        self.wizard.set_legend(self.required_legend)
+        # Mit Tab angesprungene Felder in den sichtbaren Bereich holen.
+        for event in ("<<NextWindow>>", "<<PrevWindow>>"):
+            self.bind_all(
+                event, lambda _e: self.after_idle(lambda: self.body.see(self.focus_get())), add="+"
+            )
 
         pad = theme.PAD_SECTION
         wiz = self.wizard
@@ -383,10 +392,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.mode_section = ModeSection(right)
         self.filter_section.frame.pack(side="top", fill="x")
         self.mode_section.frame.pack(side="top", fill="x", pady=(pad, 0))
-        self.lookup_section.frame.grid(row=0, column=0, padx=(0, pad // 2), sticky="nsew")
-        right.grid(row=0, column=1, padx=(pad // 2, 0), sticky="nsew")
-        page.columnconfigure(0, weight=1)
-        page.columnconfigure(1, weight=1)
+        self.lookup_columns = Columns(page, self.lookup_section.frame, right, gap=pad)
 
         # --- Schritt 4: Gestalten
         page = wiz.page(STEP_CARDS)
@@ -398,10 +404,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.mostwanted_section = MostWantedSection(side)
         self.remarks_section.frame.pack(side="top", fill="x")
         self.mostwanted_section.frame.pack(side="top", fill="x", pady=(pad, 0))
-        self.image_section.frame.grid(row=0, column=0, padx=(0, pad // 2), sticky="nsew")
-        side.grid(row=0, column=1, padx=(pad // 2, 0), sticky="nsew")
-        top.columnconfigure(0, weight=0)  # Thumbnail hat eine feste Höchstgröße
-        top.columnconfigure(1, weight=1)
+        # Gewicht 0 links: das Thumbnail hat eine feste Höchstgröße.
+        self.design_columns = Columns(top, self.image_section.frame, side, gap=pad, weights=(0, 1))
 
         # --- Schritt 5: Prüfen (Vorschau über die ganze Höhe)
         page = wiz.page(STEP_REVIEW)

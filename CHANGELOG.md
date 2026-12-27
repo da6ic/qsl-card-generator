@@ -50,6 +50,10 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
 - Eine zu lang eingefügte Bemerkung wird auf 80 Zeichen gekürzt statt verworfen.
 
 ### Geändert
+- **Die Oberfläche passt sich der Fenstergröße an**: Texte brechen um, Blöcke
+  rutschen bei wenig Breite untereinander, die Vorschautabelle bekommt bei Bedarf
+  einen waagerechten Scrollbalken. Das Fenster lässt sich bis 440 × 360
+  verkleinern und startet nie größer als der Bildschirm.
 - PDF mit QR-Code entsteht etwa dreimal so schnell.
 - Rückfrage vor dem Markieren in Wavelog nennt bei vielen QSOs die Dauer.
 - Lizenztext der DejaVu-Schriften liegt bei.

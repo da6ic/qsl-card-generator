@@ -125,6 +125,7 @@ qslcards/
     wizard.py             # Schritt-Assistent (Kopfleiste, Seiten, Navigation)
     desktop.py            # Datei öffnen/zeigen, Programm-Icons
     scrollframe.py        # scrollbare Seite; set_fill() für die Vorschau
+    responsive.py         # Anpassung an die Fenstergröße: umbrechen, umfließen, stapeln
     sections.py           # UI-Abschnitte (Datei, Bild, Absender, Filter, ...)
     preview.py            # Tabelle: ALLE QSOs/Karten + Via/Route, Drucken-Flag
     theme.py              # Farbthema (hell/dunkel) + ALLE Farben/Abstände der GUI
@@ -678,6 +679,15 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   Tk legt sich dafür intern einen Klon an, das Hauptfenster behält seine.
   Das gilt auch für eine gebündelte App — nur der Menütitel heißt dann wie das
   Bundle statt „Python" (der Titel kommt vom Prozess, Tk kann ihn nicht setzen).
+
+**Fenstergröße (Vorgabe des Nutzers: nichts darf abgeschnitten oder unbenutzbar werden)**
+- Bausteine in `gui/responsive.py`: `wrap_label`, `wrap_button_text`, `Flow`,
+  `Columns`. Kein festes `wraplength` und keine zwei Blöcke fest nebeneinander.
+- `tests/test_responsive.py` prüft jedes sichtbare Element in sechs Fenstergrößen
+  ab `app.WINDOW_MIN` (440 × 360), in allen Schritten und mit langen Meldungen. Neue
+  Elemente sind dadurch automatisch mit geprüft.
+- Breite entscheidet, nur die Höhe folgt — sonst schaukeln sich `<Configure>`-
+  Ereignisse auf. Umbrechende Labels fordern deshalb keine Breite an (`width=1`).
 
 **Handbuch (`gui/help.py` + `handbuch.md`)**
 - Der Text liegt **neben dem Programm** (`handbuch.md`, wie `config.yaml`), nicht

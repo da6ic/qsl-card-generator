@@ -77,6 +77,8 @@ def app(tmp_path, monkeypatch):
         application = appmod.App()
     except tk.TclError as exc:  # kein Display -> Test überspringen
         pytest.skip(f"kein Tk-Display: {exc}")
+    # Unabhängig vom Bildschirm der Testmaschine (das Fenster passt sich ihm an).
+    application.geometry("1000x780")
     # Fenster einmal abbilden lassen: an ein noch nicht gemapptes Widget
     # verschickt `event_generate` nichts. Unter Homebrew-Tk war es schon
     # gemappt, unter python.org-Tk (9.0.4) gingen <FocusOut>/<Button-1> verloren.
@@ -711,6 +713,8 @@ def test_print_margin_toggle_does_not_move_the_radios(app):
 
     (Ein `rowspan` über die Radio-Zeilen täte genau das: Tk verteilt die Höhe
     des übergreifenden Widgets auf die übersprungenen Zeilen.)"""
+    app.wizard.go(appmod.STEP_PRINT, check=False)
+    app.update()
     section = app.printmode_section
 
     def positions():

@@ -21,6 +21,7 @@ from qslcards import paths
 from qslcards.cards.builder import max_rows_for_remarks, normalize_station_cards
 from qslcards.lookup import VIA_CODES, VIA_LABELS, resolve_route
 
+from .responsive import Flow
 from .scrolling import bind_wheel, wheel_step
 from .sections import REMARKS_MAX_LEN, limit_entry_length
 from .theme import GAP_COL, Palette, palette_for
@@ -61,6 +62,7 @@ _ICON_DIR = paths.resource_path("qslcards", "assets", "icons")
 _EDIT_ICON_PATH = _ICON_DIR / "edit_icon.svg"  # Stift: Text/Dropdown bearbeiten
 _TOGGLE_ICON_PATH = _ICON_DIR / "toggle_icon.svg"  # Schalter: Drucken Ja/Nein
 _ICON_HEIGHT = 13  # Zielhöhe der (Hover-)Icons in px
+REMARKS_MIN_WIDTH = 140  # schmaler wird „Remarks" nicht, dann wird gescrollt
 _HOVER_ICON_PAD = 4  # Abstand des Hover-Icons zum rechten Zellrand (px)
 _DEFAULT_HEADER_PX = 28  # Start-Header-Höhe (wird beim ersten set_cards nachgemessen)
 
@@ -106,19 +108,19 @@ class PreviewTable:
         header = ttk.Frame(self.frame)
         header.grid(row=0, column=0, columnspan=2, sticky="we", pady=(0, GAP_COL))
         self.status_var = tk.StringVar(value="")
-        ttk.Label(header, textvariable=self.status_var, style="Muted.TLabel").pack(side="left")
+        status = ttk.Label(header, textvariable=self.status_var, style="Muted.TLabel")
         self.refresh_btn = ttk.Button(header, text="Neu abrufen")
-        self.refresh_btn.pack(side="right")
         # Lookup abbrechen (Bewertung 2.4); nur während eines Laufs aktiv.
         self.cancel_btn = ttk.Button(header, text="Abbrechen", state="disabled")
-        self.cancel_btn.pack(side="right", padx=(0, GAP_COL))
         # Bewusster Nachdruck (Bewertung 1.3): schon gesendete QSOs einblenden,
         # ihre Zeilen stehen auf „Drucken: Nein" und werden einzeln angehakt.
         self.show_sent = tk.BooleanVar(value=False)
         self.show_sent_check = ttk.Checkbutton(
             header, text="Schon gesendete anzeigen", variable=self.show_sent
         )
-        self.show_sent_check.pack(side="right", padx=(0, GAP_COL * 2))
+        self.header_flow = Flow(
+            header, [status], [self.show_sent_check, self.cancel_btn, self.refresh_btn]
+        )
 
         # Icons laden (als Attribut halten gegen Garbage Collection). Schlägt das
         # Laden fehl (alte Tk-Version, fehlende Datei), bleibt es None und die
@@ -126,9 +128,9 @@ class PreviewTable:
         self._edit_icon = _load_svg_icon(self.frame, _EDIT_ICON_PATH, self._palette.text_muted)
         self._toggle_icon = _load_svg_icon(self.frame, _TOGGLE_ICON_PATH, self._palette.text_muted)
 
-        # height=6 -> immer mindestens ~5 Einträge sichtbar; bei mehr Karten
-        # scrollt die Tabelle intern (zusätzlich zum Seiten-Scroll).
-        self.tree = ttk.Treeview(self.frame, columns=_COLUMNS, show="headings", height=6)
+        # height=4 ist nur das Minimum für niedrige Fenster (samt Balken darunter
+        # noch ohne Seiten-Scroll); sonst füllt die Tabelle die ganze Höhe.
+        self.tree = ttk.Treeview(self.frame, columns=_COLUMNS, show="headings", height=4)
         # Nur „Remarks" wächst mit dem Fenster: dort steht der einzige lange
         # Text (bis 80 Zeichen). Wuchsen alle Spalten gleichmäßig, bekam die
         # Bemerkung den kleinsten Anteil und war schon bei 20 Zeichen abgeschnitten.
@@ -142,7 +144,7 @@ class PreviewTable:
         self.tree.column("qsos", width=60)
         self.tree.column("via", width=75)
         self.tree.column("route", width=125)
-        self.tree.column("remarks", width=200, anchor="w", stretch=True)
+        self.tree.column("remarks", width=200, minwidth=REMARKS_MIN_WIDTH, anchor="w", stretch=True)
         self.tree.column("date", width=78)
         self.tree.column("utc", width=58)
         self._apply_headings()  # nur Spaltentitel; der Stift kommt als Overlay
@@ -154,6 +156,13 @@ class PreviewTable:
         self.tree.configure(yscrollcommand=self._on_yview)
         self.tree.grid(row=1, column=0, sticky="nsew")
         self.scroll.grid(row=1, column=1, sticky="ns")
+        # Waagerecht scrollen, wenn das Fenster schmaler ist als alle Spalten; der
+        # Balken erscheint nur dann (`_on_xview`).
+        self.hscroll = ttk.Scrollbar(self.frame, orient="horizontal", command=self.tree.xview)
+        self.hscroll.grid(row=2, column=0, sticky="we")
+        self.hscroll.grid_remove()
+        self.tree.configure(xscrollcommand=self._on_xview)
+        self.tree.bind("<Shift-MouseWheel>", self._on_shift_wheel)
         self.frame.rowconfigure(1, weight=1)
         self.frame.columnconfigure(0, weight=1)
         self._configure_tags()
@@ -401,6 +410,22 @@ class PreviewTable:
         if self._editor_commit is not None:
             self._editor_commit()
         self._hide_hover_icon()
+
+    def _on_xview(self, first: str, last: str) -> None:
+        """Wie `_on_yview`, waagerecht; blendet den Balken nach Bedarf ein."""
+        self.hscroll.set(first, last)
+        if float(first) <= 0.0 and float(last) >= 1.0:
+            self.hscroll.grid_remove()
+        else:
+            self.hscroll.grid()
+        if self._editor_commit is not None:
+            self._editor_commit()
+        self._hide_hover_icon()
+        self._place_header_icons()
+
+    def _on_shift_wheel(self, event: tk.Event) -> str:
+        self.tree.xview_scroll(wheel_step(event) * 30, "units")
+        return "break"
 
     def set_status(self, text: str) -> None:
         self.status_var.set(text)
