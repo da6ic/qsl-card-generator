@@ -68,6 +68,7 @@ from .preview import PreviewTable
 from .responsive import Columns, fit_to_screen
 from .scrollframe import ScrollableFrame
 from .sections import (
+    KEYRING_MISSING,
     SENDER_LABELS,
     FileSection,
     FilterSection,
@@ -529,15 +530,11 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.lookup_section.remember.trace_add("write", self._on_remember_lookup_toggle)
         if not lookup_secret.available():
             self.lookup_section.remember.set(False)
-            self.lookup_section.remember_check.configure(
-                state="disabled", text="Im Schlüsselbund merken (nicht verfügbar)"
-            )
+            self.lookup_section.remember_check.configure(state="disabled", text=KEYRING_MISSING)
         self.wavelog_mark_section.mark_now_btn.config(command=self._wavelog_mark_pending)
         if not wavelog_secret.available():
             self.wavelog_section.remember_key.set(False)
-            self.wavelog_section.remember_check.configure(
-                state="disabled", text="Im Schlüsselbund merken (nicht verfügbar)"
-            )
+            self.wavelog_section.remember_check.configure(state="disabled", text=KEYRING_MISSING)
 
         # Enter in einem Eingabefeld gibt den Fokus frei -> kein Highlight/Auswahl.
         self.bind_class("TEntry", "<Return>", self._defocus_entry)

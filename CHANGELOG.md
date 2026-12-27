@@ -42,6 +42,8 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
   Kartenmodus, PSE/TNX oder „Schon gesendete anzeigen" umschaltete oder „Neu
   abrufen" drückte — abgewählte Karten wurden wieder mitgedruckt. Jetzt bleiben
   Drucken, Via, Manager und Remarks erhalten, bis ein Log neu geladen wird.
+- Ohne Schlüsselbund war der Text neben dem Häkchen im schmalen Fenster
+  abgeschnitten; dort steht jetzt kurz „Kein Schlüsselbund".
 - Zwei schnelle Klicks auf „Drucken" schalten zweimal um statt nur einmal.
 - Mikrowellenbänder (auch QO-100): das Band fehlte im QR-Code, und bei Logs ohne
   Frequenz blieb die Spalte FREQ leer.

@@ -170,3 +170,13 @@ def test_scrollbar_only_when_there_is_something_to_scroll(app):  # noqa: F811
     _settle(app)
     assert not app.body.vscroll.winfo_ismapped()
     assert app.body.canvas.canvasy(0) == 0
+
+
+def test_missing_keyring_label_needs_no_extra_room(app):  # noqa: F811
+    """Rechner ohne Schlüsselbund (CI): der Hinweis darf nicht breiter sein."""
+    from tkinter import font
+
+    from qslcards.gui.sections import KEYRING_LABEL, KEYRING_MISSING
+
+    measure = font.nametofont("TkDefaultFont", root=app).measure
+    assert measure(KEYRING_MISSING) <= measure(KEYRING_LABEL)

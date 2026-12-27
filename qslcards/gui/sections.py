@@ -374,6 +374,12 @@ class FileSection:
         self.path_entry.configure(style="Invalid.TEntry" if missing else "TEntry")
 
 
+# Häkchen für den Schlüsselbund. Der Text ohne Schlüsselbund darf nicht länger
+# sein als der normale, sonst passt er im kleinsten Fenster nicht.
+KEYRING_LABEL = "Im Schlüsselbund merken"
+KEYRING_MISSING = "Kein Schlüsselbund"
+
+
 class ImageSection:
     """2. Frontbild (Pflichtangabe). Das Vorschaufeld dehnt sich (bündig mit
     Abschnitt 3), das Thumbnail selbst hat eine feste Maximalgröße und ist
@@ -699,7 +705,7 @@ class LookupSection:
 
         self.remember = tk.BooleanVar(value=False)
         self.remember_check = ttk.Checkbutton(
-            self.frame, text="Im Schlüsselbund merken", variable=self.remember
+            self.frame, text=KEYRING_LABEL, variable=self.remember
         )
         self.remember_check.grid(row=4, column=1, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="w")
         self.session_hint = ttk.Label(
@@ -1189,9 +1195,7 @@ class WavelogSection:
         self.key_entry.grid(
             row=1, column=1, columnspan=2, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="we"
         )
-        self.remember_check = ttk.Checkbutton(
-            f, text="Im Schlüsselbund merken", variable=self.remember_key
-        )
+        self.remember_check = ttk.Checkbutton(f, text=KEYRING_LABEL, variable=self.remember_key)
         self.remember_check.grid(row=1, column=3, padx=(GAP_COL, 0), sticky="w")
         wrap_label(ttk.Label(f, text=WAVELOG_KEY_HINT, style="Muted.TLabel")).grid(
             row=2, column=1, columnspan=3, padx=(GAP_COL, 0), pady=(0, GAP_ROW), sticky="we"
