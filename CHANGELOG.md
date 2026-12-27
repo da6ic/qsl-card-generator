@@ -12,6 +12,17 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
 - QSOs mit `QSL_SENT = I` („ignorieren") bekommen keine Karte mehr. `N` wird
   weiter gedruckt, weil Wavelog es bei jedem neuen QSO setzt.
 - Menüleiste unter Tk 8.6: kein leerer Abreiß-Eintrag mehr.
+- Installation aus der Quelle (`install-from-source.sh`): löscht nur noch, was sie
+  selbst angelegt hat (ein falsches `INSTALL_DIR` konnte fremde Ordner treffen),
+  prüft rsync und Python ≥ 3.11 vorab, behält `config.yaml.defekt` beim Update und
+  schreibt ein Protokoll („Hilfe ▸ Protokoll anzeigen").
+- Wavelog: Frequenzen im 630-m- und 2200-m-Band standen in Hz auf der Karte.
+
+### Geändert
+- Rückfrage vor dem Markieren in Wavelog nennt bei vielen QSOs die Dauer.
+- Lizenztext der DejaVu-Schriften liegt bei.
+- Intern: mypy in der CI, feste Versionen für die Release-Builds
+  (`packaging/requirements-lock.txt`), CLAUDE.md bereinigt.
 
 ## [0.4.3] – 2026-11-29
 

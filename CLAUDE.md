@@ -62,7 +62,8 @@ getestete Parser (Anforderung).
 qslcards/
   __init__.py             # __version__ (einzige Quelle, pyproject liest sie aus)
   __main__.py             # `python -m qslcards`
-  main.py                 # Einstiegspunkt: GUI starten (+ Protokoll im Bündel)
+  main.py                 # Einstiegspunkt: GUI starten (+ Protokoll im Bündel
+                          #   und bei QSLCARDS_LOG=1, siehe install-from-source.sh)
   paths.py                # ALLE Datei-/Verzeichnispfade (Bündel vs. Quelle)
   config.py               # Config-Dataclasses + Laden/Speichern (YAML, atomar + .bak)
   fileio.py               # atomic_write_text (Temp-Datei + os.replace)
@@ -132,21 +133,10 @@ qslcards/
     scrolling.py          # Mausrad je Fenstersystem (macOS/Windows/X11)
     textedit.py           # Wort-/zeilenweises Löschen in Eingabefeldern
   assets/
-    fonts/                # DejaVuSans (Umlaute auf der Karte)
+    fonts/                # DejaVuSans (Umlaute auf der Karte) + Lizenztext
     icons/                # Tabellen-Icons + app_icon.svg und dessen Renderings
     dxcc/                 # cty.dat (AD1C, MIT) + dxcc-numbers.csv + LICENSE-cty.txt
-tests/
-  test_adif_parser.py     test_theme.py
-  test_cabrillo_parser.py test_menu.py
-  test_logbook.py         test_icon_canvas.py
-  test_card_builder.py    test_scrolling.py
-  test_lookup.py          test_textedit.py
-  test_geometry.py        test_gui.py
-  test_config.py          test_help.py
-  test_generator.py       test_paths.py
-  test_layout_back.py     test_build_app.py
-  test_release.py         test_mostwanted.py
-  test_dxcc.py
+tests/                    # je Modul eine test_*.py; GUI-Tests brauchen ein Display
 scripts/
   preview_card.py         # Karten-Preview als PDF (`--4up [RAND_MM]` = A4-Bogen)
   make_icon.py            # app_icon.svg -> PNG (16–1024) + .ico + .icns
@@ -154,12 +144,13 @@ scripts/
   release.py              # Version anheben -> Tests -> bauen -> Commit + Tag
   mock_wavelog.py         # Mini-Wavelog (API v2) zum Ausprobieren/Testen
   wavelog_check.py        # Prüfung gegen eine ECHTE Instanz (Bericht als Fixture)
-.gitlab-ci.yml            # CI: ruff, black --check, pytest/xvfb, uv-Python mit Tk 9
-.github/workflows/        #   dasselbe für GitHub
+.github/workflows/        # CI (ruff, black, mypy, pytest mit Tk 9) + release.yml
+.gitlab-ci.yml            #   dieselbe Prüfung für GitLab
 CHANGELOG.md              # Änderungen je Version (Pflege bei jedem Release)
 packaging/
   qslcards.spec           # PyInstaller: eine Spec für alle drei Plattformen
-  linux/                  # .desktop, install.sh, LIESMICH.txt, Dockerfile.fedora,
+  requirements-lock.txt   # feste Versionen für die Release-Builds (uv, mit Hashes)
+  linux/                  # .desktop, install.sh, install-from-source.sh, LIESMICH.txt, Dockerfile.fedora,
                           #   README (python3.14 statt python3, glibc, Prüfliste)
   windows/                # build.ps1, LIESMICH.txt, README (Python, SmartScreen)
   macos/                  # LIESMICH.txt, README (Tk-Herkunft, Gatekeeper, ditto)
@@ -235,8 +226,8 @@ Jede `Card` erzeugt genau zwei Seiten: `layout_front` + `layout_back`.
 5. **Lookup läuft automatisch** beim Log-Laden für **alle** Stationen im
    Hintergrund-Thread (kein `lookup_addresses`-Schalter), sofern QRZ-/HamQTH-
    Zugangsdaten eingetragen sind; sonst kein Netzcall und alle Via =
-   `default_via`. Die **Zugangsdaten stehen nicht in der Config** — sie leben nur
-   zur Laufzeit in `LookupCredentials` und werden je Sitzung neu eingegeben (§11).
+   `default_via`. Die **Zugangsdaten stehen nie in der Config** — sie leben zur
+   Laufzeit in `LookupCredentials` und auf Wunsch im Schlüsselbund (§11).
    Ergebnisse (auch negative) werden gecacht (`lookup/cache.py`). „PDF erzeugen"
    ist gesperrt, bis der Lookup fertig ist; „Neu abrufen" holt Fehlende nach.
 6. **Karte pro QSO vs. pro Station**: Bei „pro Station" werden alle QSOs mit
@@ -505,8 +496,8 @@ So ist alles ohne GUI testbar; die GUI ist nur die Fernbedienung.
 - [x] Farbthema (hell/dunkel, folgt dem System) + Programm-Icon; Menüleiste mit
       Datei/Bearbeiten/Aktionen/Ansicht/Hilfe auf macOS, Windows und Linux.
 - [x] **Pflichtangaben** (Logbuch, Frontbild, Rufzeichen/Name/Locator/DOK/
-      CQ-Zone/ITU) mit rotem `*`; fehlen welche, blockiert „PDF erzeugen" mit
-      **einem** Popup und markiert die Stellen rot.
+      CQ-Zone/ITU) mit rotem `*`; fehlen welche, nennt die Navigationsleiste
+      alles auf einmal (kein Popup) und die Stellen werden rot markiert.
 - [x] **Abgelehnte Lookup-Zugangsdaten** werden gemeldet (Hinweisfenster, rote
       Felder in Abschnitt 6) statt nur „0 Stationen gefunden"; der Cache bleibt
       dabei sauber.
@@ -592,7 +583,8 @@ So ist alles ohne GUI testbar; die GUI ist nur die Fernbedienung.
   `git commit` + `git tag vX.Y.Z`. **Die Versionszeile nie von Hand ändern**,
   sonst fehlen Tag und Prüfungen.
 - Vor jedem Commit: `.venv/bin/python -m black qslcards/ tests/ scripts/` und
-  `.venv/bin/python -m ruff check ...` und `.venv/bin/python -m pytest tests/ -q`.
+  `.venv/bin/python -m ruff check ...`, `.venv/bin/python -m mypy` und
+  `.venv/bin/python -m pytest tests/ -q`.
 - `ruff`/`black` schreiben gelegentlich nach dem Write nach (Trailing-Newline,
   `Callable` aus `collections.abc`, `UP037` Quotes an Annotationen) — einfach
   `black` laufen lassen und ruff-Hinweise übernehmen.
@@ -757,8 +749,8 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   aufeinanderfolgende Karten **ohne** Remarks wieder zusammen. Sicherung pro Karte
   zusätzlich im Generator (`regroup_card_by_remarks`). Vom Nutzer iterativ so
   bestätigt (Split beim Setzen, Merge beim Leeren, Einzel-Remarks möglich).
-- **Pflichtangaben: Stern, ein Popup, Markierung erst nach dem Druckversuch**
-  (Abschnitte 1, 2, 3; mit dem Nutzer so abgestimmt):
+- **Pflichtangaben: Stern, Markierung erst nach dem Versuch weiterzugehen**
+  (mit dem Nutzer so abgestimmt):
   * Pflicht sind **Logbuch**, **Frontbild** und im Absender **Rufzeichen, Name,
     Locator, DOK, CQ-Zone, ITU** (`sections.REQUIRED_SENDER_FIELDS`) — Adresse
     und Funk-Ausrüstung bewusst **nicht**.
@@ -766,11 +758,9 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
     an den Beschriftungen in Abschnitt 3. Die Fußnote „* Pflichtfeld" steht
     **ganz unten im Fenster** (außerhalb des Scrollbereichs, über der
     Statusleiste): in Abschnitt 3 sah sie aus, als gälte sie nur dort.
-  * **Ein** Popup listet alles Fehlende auf einmal (Abschnittsreihenfolge) und
-    scrollt zur ersten Fundstelle; die Markierung (`Invalid.TEntry` /
-    `Invalid.Thumb.TLabel`) kommt **erst nach dem Klick** auf „PDF erzeugen" —
-    beim ersten Start wäre sonst das halbe Fenster rot — und geht je Feld weg,
-    sobald es gefüllt ist. Der Button bleibt bedienbar (kein Sperren).
+  * Die Navigationsleiste nennt alles Fehlende auf einmal (`wizard.show_problem`),
+    kein Popup; die Markierung (`Invalid.TEntry` / `Invalid.Thumb.TLabel`) kommt
+    erst dann und geht je Feld weg, sobald es gefüllt ist.
   * `Invalid.TEntry` braucht eine eigene `style.map`, sonst überschreibt die
     geerbte `TEntry`-Map den roten Rahmen bei Fokus/Hover.
 - **Keine Erklärtexte in den Abschnitten**: die Hinweiszeilen unter der
@@ -780,14 +770,14 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   wieder in Abschnitt 6 (`sections.LOOKUP_SESSION_HINT`, vom Nutzer ausdrücklich
   gewünscht): ohne sie sähen die beim Start leeren Zugangsdaten-Felder wie ein
   Fehler aus (siehe „Zugangsdaten nur zur Laufzeit").
-- **Zugangsdaten nur zur Laufzeit** (vom Nutzer so entschieden): HamQTH-/QRZ-
+- **Zugangsdaten nie in der `config.yaml`** (vom Nutzer so entschieden): HamQTH-/QRZ-
   Benutzer und -Passwort standen im Klartext in der `config.yaml` und wurden bei
   jedem Tastendruck neu hineingeschrieben. Jetzt gilt:
   * `LookupConfig` behält nur `program_id` und `address_export`; die vier
     Zugangsdaten leben in `lookup.LookupCredentials` (nur im Arbeitsspeicher).
     `has_lookup_credentials`/`build_lookup`/`lookup_calls` nehmen dieses Objekt.
-  * Die Felder bleiben in GUI-Abschnitt 6, starten aber **jedes Mal leer**. Sie
-    hängen **nicht** am Auto-Save (`_wire_autosave`) und werden von
+  * Die Felder starten leer oder, mit Haken, aus dem Schlüsselbund (siehe
+    „Stand 0.4.0"). Sie hängen **nicht** am Auto-Save (`_wire_autosave`) und werden von
     `_apply_config_to_widgets` **nicht** gesetzt — sonst löschte ein Neuladen der
     `config.yaml` gerade Getipptes. `App._lookup_credentials()` baut das Objekt
     beim Lookup aus den Widgets plus `base_config.lookup.program_id`.
@@ -811,13 +801,10 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
     lehnt einer der beiden Anbieter die Anmeldung ab, wird gar nichts gecacht,
     auch wenn der andere funktioniert. Vom Nutzer geprüft und so gelassen (die
     Karten entstehen trotzdem, nur der Cache bleibt leer).
-- **GUI-Abschnitte**: 1 Logbuch (ADIF/Cabrillo), 2 Frontbild, 3 Absender (inkl. Funk-Ausrüstung +
-  globale Markierungen QSL/Bestätigung), 4 Zustellwege (priorisierbare
-  Liste + Trennlinie), 5 Kartenmodus, 6 Lookups (nur Zugangsdaten — QRZ oben,
-  HamQTH darunter — + Hinweiszeile),
-  **7 Most Wanted** (eine Zeile über die volle Breite), **8 Bemerkungen**,
-  9 Vorschau, 10 Druckmodus (inkl. Bogendruck + Druckrand),
-  11 Ausgabe (inkl. Adress-/Label-Export).
+- **GUI-Abschnittsnummern** (Anker im Handbuch und im Menü; sichtbar sind seit
+  0.4.0 sechs Schritte, Zuordnung in `steps.SECTION_STEP`): 1 Logbuch, 2 Frontbild,
+  3 Absender, 4 Zustellwege, 5 Kartenmodus, 6 Lookups, 7 Most Wanted,
+  8 Bemerkungen, 9 Vorschau, 10 Druckmodus, 11 Ausgabe.
 - **Adress-/Label-Export steht bei der Ausgabe, nicht bei den Lookups** (vom
   Nutzer so entschieden): die Checkbox sitzt in Abschnitt 11 **über** der
   Zielwahl, weil die CSV erst beim Erzeugen entsteht und am Basis-Ausgabepfad
@@ -1166,7 +1153,7 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
 - **Ein Fensterprogramm hat kein `stderr`** — unter Windows ist es sogar `None`.
   Ohne Gegenmaßnahme verschwinden alle `logger.warning` spurlos, und Tks
   `report_callback_exception` läuft bei jeder Ausnahme gegen `None.write()`.
-  `main._prepare_frozen_runtime` ersetzt fehlende Ströme und schreibt ins
+  `main._prepare_windowed_runtime` ersetzt fehlende Ströme und schreibt ins
   Protokoll; Menü „Hilfe ▸ Protokoll anzeigen" führt hin.
 - macOS: `sys.executable` liegt in `Name.app/Contents/MacOS/` — „neben dem
   Programm" heißt für den Anwender aber *neben der `.app`*, also drei Ebenen
@@ -1333,10 +1320,10 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   Fenster bzw. einen Netzlaufwerk-Ordner ab. Eine extern kaputt geschriebene
   Datei wird dabei ignoriert (Werte im Fenster gelten weiter), der nächste
   Auto-Save repariert sie. (Bewertung 3.4)
-- **Noch nie gegen echtes Wavelog getestet.** Vor dem Release 0.4.0
-  `scripts/wavelog_check.py` gegen die Instanz laufen lassen und den Bericht
-  als Fixture in `tests/test_wavelog.py` übernehmen.
-- **CI**: `.gitlab-ci.yml` (Remote ist GitLab) und GitHub-Workflow; beide holen
+- **Echtes Wavelog**: laut CHANGELOG vor 0.4.0 geprüft; der Bericht von
+  `scripts/wavelog_check.py` liegt aber nicht als Fixture in
+  `tests/test_wavelog.py`. Nach Änderungen am Client erneut laufen lassen.
+- **CI**: GitHub-Workflow (das Projekt liegt auf GitHub) und `.gitlab-ci.yml`; beide holen
   per `uv` ein Python mit **Tk 9** und brechen ab, wenn es Tk 8.6 ist.
 
 **AppImage auf Fedora Kinoite (0.4.2, gefunden am 2026-11-27)**
@@ -1382,7 +1369,8 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   (ohne Xft: 1 Treffer, mit: ~30).
 
 **Workflow-Konventionen**
-- Branch **`build/mvp`**. **Nicht selbst committen** — erst nach Review; committen,
+- Gearbeitet wird auf GitHub: Branch von `main`, dann Pull Request.
+  **Nicht selbst committen** — erst nach Review; committen,
   wenn der Nutzer die nächste Aufgabe vorschlägt. Commit-Messages Deutsch, Präfixe
   `feat/fix/docs/chore`, GUI-Zwischenstände als **WIP** markieren.
 - IDE-Dateien (`.idea/`, `.DS_Store`) nie mitcommitten.
