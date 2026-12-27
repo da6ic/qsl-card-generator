@@ -36,6 +36,9 @@ MAX_RETRY_WAIT_S = 90.0
 DEFAULT_RETRY_WAIT_S = 10.0
 # Abstand zwischen zwei PATCHes beim Markieren (120/min = 0,5 s).
 MARK_INTERVAL_S = 0.5
+# Nach so vielen Netzfehlern in Folge ist die Instanz weg: abbrechen, statt für
+# jedes weitere QSO `TIMEOUT_S` zu warten.
+MAX_NETWORK_ERRORS = 3
 
 
 class WavelogError(Exception):
@@ -173,8 +176,12 @@ def _freq_mhz(value: Any) -> str | None:
         return None
     if hz <= 0:
         return None
-    if hz < 1_000_000:  # sieht schon nach MHz/kHz aus -> unverändert
+    if hz < 1_000:  # steht schon in MHz da -> unverändert
         return _text(value)
+    if hz < 100_000:
+        # Weder Hz (unter dem 2200-m-Band) noch eindeutig: 14074 wären kHz, 10368
+        # MHz (3 cm). Nichts Falsches drucken; die Karte nimmt dann das Band.
+        return None
     return f"{hz / 1_000_000:.6f}".rstrip("0").rstrip(".")
 
 
@@ -213,16 +220,7 @@ def qso_from_json(item: dict[str, Any]) -> QSO | None:
     )
 
 
-def paper_qsl_already_sent(qso: QSO) -> bool:
-    """True, wenn Wavelog für das QSO schon „Papier-QSL gesendet" meldet.
-
-    Nur verlässlich, wenn die Instanz das Feld `qsl_sent` mitliefert; fehlt es,
-    hilft die lokale Liste der selbst markierten QSOs (`sent_store`).
-    """
-    return qso.raw.get("qsl_sent", "").upper() == "Y"
-
-
-def reports_qsl_sent(qsos: list[QSO]) -> bool:
+def reports_qsl_sent(qsos: Iterable[QSO]) -> bool:
     """Liefert diese Wavelog-Instanz den Versandstatus überhaupt mit?"""
     return any("qsl_sent" in q.raw for q in qsos)
 
@@ -404,7 +402,7 @@ class WavelogClient:
                         result.append(qso)
             meta = body.get("meta") or {}
             if progress_cb is not None:
-                progress_cb(len(result), int(meta.get("total") or len(result)))
+                progress_cb(len(result), _int(meta.get("total")) or len(result))
             if not meta.get("has_more") or not items:
                 break
             total_pages = _int(meta.get("total_pages"))
@@ -446,6 +444,7 @@ class WavelogClient:
         done: list[str] = []
         errors: list[str] = []
         last = None
+        unreachable = 0
         for index, mark in enumerate(marks, start=1):
             if last is not None:
                 wait = MARK_INTERVAL_S - (self._clock() - last)
@@ -455,10 +454,15 @@ class WavelogClient:
             try:
                 self.mark_paper_sent(mark, date)
                 done.append(mark.qso_id)
+                unreachable = 0
             except WavelogError as exc:
                 errors.append(f"QSO {mark.qso_id}: {exc}")
                 if exc.auth_failed:
                     break  # Key falsch -> die übrigen scheitern genauso
+                unreachable = unreachable + 1 if exc.status is None else 0
+                if unreachable >= MAX_NETWORK_ERRORS:
+                    errors.append("Abgebrochen, Wavelog antwortet nicht mehr.")
+                    break
             if progress_cb is not None:
                 progress_cb(index, len(marks))
         return done, errors
@@ -493,14 +497,14 @@ def _retry_after(response) -> float:
         details = (error.get("details") if isinstance(error, dict) else None) or body.get("details")
         if isinstance(details, dict):
             try:
-                seconds = float(details.get("retry_after"))
-            except (TypeError, ValueError):
+                seconds = float(details["retry_after"])
+            except (KeyError, TypeError, ValueError):
                 seconds = None
     if seconds is None:
         headers = getattr(response, "headers", None) or {}
         try:
-            seconds = float(headers.get("Retry-After"))
-        except (TypeError, ValueError):
+            seconds = float(headers["Retry-After"])
+        except (KeyError, TypeError, ValueError):
             seconds = None
     if seconds is None or seconds <= 0:
         seconds = DEFAULT_RETRY_WAIT_S

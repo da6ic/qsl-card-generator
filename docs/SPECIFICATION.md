@@ -35,8 +35,9 @@ Die Abschnitte (top → bottom) liegen in `gui/sections.py`:
    am Inhalt erkannt (§4.6), die Endung ist nur ein Filter im Dateidialog. Nach
    dem Laden: Anzahl gelesener QSOs. Ohne geladenes Log wird das Pfadfeld
    markiert (§2.4).
-2. **Frontbild** (Pflicht, `*` im Titel): `Bild wählen…` (png/jpg/jpeg/webp),
-   kleine Vorschau (Thumbnail). Fehlt das Bild, ist der **Rahmen des
+2. **Frontbild** (Pflicht, `*` im Titel): `Bild wählen…` (png/jpg/jpeg/webp)
+   oder die Datei auf den Abschnitt ziehen (`gui/filedrop.py`; Unlesbares wird
+   gemeldet und ersetzt das bisherige Bild nicht), kleine Vorschau (Thumbnail). Fehlt das Bild, ist der **Rahmen des
    Vorschaufeldes** die Markierung — ein Eingabefeld gibt es hier nicht.
 3. **Absender**: Eingabefelder für Call, Name, Straße, PLZ, Ort, Land, Locator,
    DOK, CQ-Zone (WAZ), ITU; davon sind **Rufzeichen, Name, Locator, DOK, CQ-Zone
@@ -181,9 +182,10 @@ Die Abschnitte (top → bottom) liegen in `gui/sections.py`:
    vom Nutzer wieder entfernt.
 11. **Ausgabe**: **über** der Zielwahl die Checkbox „Adress-/Label-Export
    erzeugen" (`lookup.address_export`, §7) — sie steht hier, weil die CSV beim
-   Erzeugen entsteht und neben der gewählten PDF landet; darunter Zielpfad,
-   Button `PDF erzeugen` (Primärbutton,
-   `Accent.TButton`) und Fortschrittsbalken (`ttk.Progressbar`). Die Statuszeile
+   Erzeugen entsteht und neben der gewählten PDF landet; darunter Zielpfad
+   und Fortschrittsbalken (`ttk.Progressbar`). Der Button `PDF erzeugen`
+   (Primärbutton, `Accent.TButton`) steht unten rechts in der Navigationsleiste,
+   an der Stelle von „Weiter" (`Wizard.finish_btn`). Die Statuszeile
    steht **nicht** mehr hier, sondern in der Fußleiste (§2.3). `PDF erzeugen` ist
    **deaktiviert**, solange der Lookup nach dem Log-Laden oder der Abruf der
    Most-Wanted-Daten (Abschnitt 7) noch läuft, und wird erst danach wieder aktiv
@@ -924,6 +926,11 @@ doppelt so lange (§11 „Der Lookup ist die eigentliche Geduldsprobe").
   falschem Passwort für jede Station ein negativer Eintrag in der Datei, und
   selbst mit korrigierten Zugangsdaten fände der nächste Start nichts mehr.
   Gelesen wird weiter — alte Treffer bleiben gültig.
+- **Zweite Ausnahme:** War ein Anbieter für das Rufzeichen nicht erreichbar (Netz,
+  HTTP-Fehler, unlesbare Antwort: `last_failed`), wird für dieses Rufzeichen nichts
+  geschrieben. Ein bekannter Treffer gilt weiter, auch bei `force=True`. Gedruckt
+  wird wie bei „nicht gefunden" über `default_via`; die GUI nennt die Zahl der
+  betroffenen Stationen (`LookupOutcome.unreachable`).
 - **Ein Cache-Treffer beendet die Kette** (§6.2a wird gar nicht erst betreten).
   Wer eine Sitzung lang nur QRZ-Zugangsdaten hatte, hat damit Einträge **ohne**
   Zustellweg-Flags in der Datei; trägt er später HamQTH nach, antwortet weiter
@@ -1391,7 +1398,7 @@ bleibt die Umgebung unangetastet.
 Ein Fensterprogramm hat kein `stderr` (unter Windows ist es `None`). Ohne
 Gegenmaßnahme verschwinden alle `logger.warning` spurlos und Tks
 `report_callback_exception` läuft gegen `None.write()`.
-`main._prepare_frozen_runtime` ersetzt fehlende Ströme durch Attrappen und
+`main._prepare_windowed_runtime` ersetzt fehlende Ströme durch Attrappen und
 schreibt in `paths.log_path()` (`RotatingFileHandler`, 1 MB, 2 Sicherungen).
 Menü „Hilfe ▸ Protokoll anzeigen" führt hin.
 

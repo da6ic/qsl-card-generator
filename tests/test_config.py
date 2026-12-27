@@ -362,3 +362,14 @@ def test_old_config_with_credentials_still_loads(tmp_path: Path):
 
 if __name__ == "__main__":  # pragma: no cover
     raise SystemExit(pytest.main([__file__, "-v"]))
+
+
+def test_os_errors_are_described_in_german(tmp_path):
+    with pytest.raises(OSError) as missing:
+        (tmp_path / "fehlt.adi").read_text()
+    text = fileio.describe_os_error(missing.value)
+    assert "fehlt.adi" in text and "gibt es nicht" in text and "Errno" not in text
+    with pytest.raises(OSError) as folder:
+        tmp_path.read_text()
+    assert "Errno" not in fileio.describe_os_error(folder.value)
+    assert fileio.describe_os_error(PermissionError("Schon deutsch.")) == "Schon deutsch."

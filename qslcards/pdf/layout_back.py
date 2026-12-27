@@ -13,11 +13,10 @@ sind das exakt die Konstanten aus geometry.py.
 
 from __future__ import annotations
 
+from itertools import groupby
 from typing import TYPE_CHECKING
 
-from reportlab.graphics import renderPDF
 from reportlab.graphics.barcode.qr import QrCodeWidget
-from reportlab.graphics.shapes import Drawing
 from reportlab.pdfbase.pdfmetrics import getAscent, getDescent, stringWidth
 
 from qslcards.cards.qr import qr_text
@@ -551,10 +550,28 @@ def _draw_qr(c: Canvas, page: PageLayout, card: Card, config: AppConfig) -> None
     von der Unterkante her verankert (wandert beim Druckrand mit nach unten).
     Als Vektorgrafik gezeichnet, ohne Ruhezone im Widget: der Abstand zu Tabelle
     und Kartenrand ergibt die Ruhezone."""
-    widget = QrCodeWidget(qr_text(card, config.sender.callsign), barLevel="M", barBorder=0)
-    x0, y0, x1, y1 = widget.getBounds()
-    size = g.QR_SIZE
-    drawing = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
-    drawing.add(widget)
-    top = page.page_h - (g.PAGE_H - g.QR_YT)
-    renderPDF.draw(drawing, c, page.table_x1 - size, page.page_h - top - size)
+    # Direkt als ein Pfad statt über das ReportLab-Widget: das legt je Modul-Reihe
+    # eigene Zeichenobjekte an und brauchte allein dafür den Großteil der Zeit.
+    modules = _qr_modules(qr_text(card, config.sender.callsign))
+    size = g.QR_SIZE / len(modules)
+    x0 = page.table_x1 - g.QR_SIZE
+    top = g.PAGE_H - g.QR_YT  # Oberkante des Codes, von der Seitenunterkante
+    path = c.beginPath()
+    for row, cells in enumerate(modules):
+        col = 0
+        for dark, run in groupby(cells):
+            count = len(list(run))
+            if dark:
+                path.rect(x0 + col * size, top - (row + 1) * size, count * size, size)
+            col += count
+    c.saveState()
+    c.setFillColorRGB(0, 0, 0)
+    c.drawPath(path, stroke=0, fill=1)
+    c.restoreState()
+
+
+def _qr_modules(text: str) -> list[list[bool]]:
+    """Die Punkte des QR-Codes (True = schwarz), Zeile für Zeile von oben."""
+    widget = QrCodeWidget(text, barLevel="M", barBorder=0)
+    widget.qr.make()
+    return [[bool(cell) for cell in row] for row in widget.qr.modules]

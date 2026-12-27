@@ -26,6 +26,7 @@ from pathlib import Path
 import requests
 
 from qslcards import __app_name__, __version__
+from qslcards.fileio import atomic_write_bytes
 
 from .cty import CtyDatabase
 
@@ -111,7 +112,7 @@ def refresh(
             raise ValueError("Antwort ist keine cty.dat")
         target = Path(stored)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(text.encode(ENCODING))
+        atomic_write_bytes(target, text.encode(ENCODING))
     except Exception as exc:  # nie fatal: Netz-, HTTP-, Format- und Schreibfehler
         logger.warning("cty.dat nicht abrufbar, nehme die vorhandene Kopie: %s", exc)
         return CtyRefreshResult(current, error=str(exc) or type(exc).__name__)

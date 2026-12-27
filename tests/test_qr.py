@@ -142,3 +142,14 @@ def test_generate_with_qr_code(tmp_path: Path):
     generate([_card(rows=4, qr=True)], config, str(image), str(out))
     # vier Zeilen -> zwei Karten (3 + 1) -> vier Seiten im Duplex
     assert len(PdfReader(str(out)).pages) == 4
+
+
+def test_every_band_without_a_frequency_gets_one_in_that_band():
+    """Mikrowelle/QO-100: QRG und QR-Band blieben leer."""
+    from qslcards.cards.builder import BAND_TO_MHZ
+
+    assert band_of("10489.550") == "3cm"
+    assert band_of("2400.050") == "13cm"
+    assert {band: band_of(freq) for band, freq in BAND_TO_MHZ.items()} == {
+        band: band for band in BAND_TO_MHZ
+    }

@@ -6,9 +6,9 @@ Enthält **keine** Geschäftslogik: `MenuBar` bekommt die Aktionen als Callbacks
 
 Plattform-Eigenheiten, die hier gekapselt sind:
 
-* **macOS**: Tastenkürzel mit ⌘ statt Ctrl; „Über…" und „Beenden" gehören ins
+* **macOS**: Tastenkürzel mit ⌘ statt Strg; „Über…" und „Beenden" gehören ins
   Programm-Menü (`name="apple"` bzw. `tk::mac::Quit`), nicht in „Datei"/„Hilfe".
-* **Windows/Linux (Debian, Fedora)**: Ctrl-Kürzel, „Beenden" in „Datei",
+* **Windows/Linux (Debian, Fedora)**: Strg-Kürzel, „Beenden" in „Datei",
   „Über…" in „Hilfe".
 
 Die Kürzel werden zusätzlich als echte Bindings am Fenster registriert — ein
@@ -27,13 +27,14 @@ from .theme import THEME_LABELS, THEME_MODES
 IS_MAC = sys.platform == "darwin"
 
 # Modifier für Tastenkürzel: Anzeige (im Menü) und Binding-Präfix.
-_MOD_LABEL = "Command" if IS_MAC else "Ctrl"
+_MOD_LABEL = "Command" if IS_MAC else "Strg"
+_SHIFT_LABEL = "Shift" if IS_MAC else "Umschalt"  # macOS macht daraus ⇧
 _MOD_BIND = "Command" if IS_MAC else "Control"
 
 
 def accelerator(key: str, *, shift: bool = False) -> str:
-    """Beschriftung eines Kürzels, z.B. „Command-Shift-R" / „Ctrl+Shift+R"."""
-    parts = [_MOD_LABEL, *(["Shift"] if shift else []), key.upper()]
+    """Beschriftung eines Kürzels, z.B. „Command-Shift-R" / „Strg+Umschalt+R"."""
+    parts = [_MOD_LABEL, *([_SHIFT_LABEL] if shift else []), key.upper()]
     return ("-" if IS_MAC else "+").join(parts)
 
 
@@ -113,7 +114,8 @@ class MenuBar:
     def __init__(self, root: tk.Tk, actions: MenuActions, *, theme_mode: str = "system") -> None:
         self.root = root
         self.actions = actions
-        self.menubar = tk.Menu(root)
+        # tearoff=0: Tk 8.6 legt sonst einen Abreiß-Eintrag ohne Beschriftung an.
+        self.menubar = tk.Menu(root, tearoff=0)
         self.theme_var = tk.StringVar(value=theme_mode)
         self._generate_entry: _Entry | None = None
         self._bindings: list[tuple[str, Callable[[], None]]] = []

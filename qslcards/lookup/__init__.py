@@ -260,6 +260,7 @@ def lookup_calls(
     force: bool = False,
     progress_cb: Callable[[int, int], None] | None = None,
     auth_error_cb: Callable[[str, str], None] | None = None,
+    net_error_cb: Callable[[str], None] | None = None,
     cancel: threading.Event | None = None,
 ) -> dict[str, LookupResult | None]:
     """Schlägt alle (eindeutigen) Rufzeichen nach → Map `CALL -> LookupResult|None`.
@@ -271,7 +272,8 @@ def lookup_calls(
     Netz-/Auth-Fehler sind **nie** fatal: sie werden geloggt, das Ergebnis ist
     dann `None` (→ `accepted_routes` fällt auf `default_via`). `progress_cb(done,
     total)` wird nach jedem abgefragten Rufzeichen aufgerufen,
-    `auth_error_cb(anbieter, meldung)` bei abgelehnter Anmeldung.
+    `auth_error_cb(anbieter, meldung)` bei abgelehnter Anmeldung,
+    `net_error_cb(call)`, wenn ein Anbieter für das Rufzeichen nicht erreichbar war.
     """
     unique: list[str] = []
     seen: set[str] = set()
@@ -303,6 +305,8 @@ def lookup_calls(
             break
         try:
             results[call] = lookup.lookup(call, force=force)
+            if lookup.last_failed and net_error_cb is not None:
+                net_error_cb(call)
         except Exception as exc:  # defensiv; lookup() fängt eigentlich alles ab
             logger.warning(
                 "Lookup für %s fehlgeschlagen: %s",

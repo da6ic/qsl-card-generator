@@ -54,6 +54,9 @@ class HamQTHClient:
         # Der Server hat die Anmeldung abgelehnt (fast immer: falsche
         # Zugangsdaten). Danach ist dieser Client für den Lauf unbrauchbar.
         self.auth_failed = False
+        # Letzte Abfrage ohne verwertbare Antwort (Netz, HTTP, unlesbar): das
+        # Ergebnis heißt dann nicht „gibt es nicht" und darf nicht in den Cache.
+        self.last_failed = False
 
     # -- öffentliches Interface -------------------------------------------
 
@@ -61,9 +64,11 @@ class HamQTHClient:
         call = (call or "").strip().upper()
         if not call or not self._user or not self._password:
             return None
+        self.last_failed = False
         try:
             return self._lookup(call, allow_reauth=True)
         except Exception as exc:  # nie fatal
+            self.last_failed = True
             # Die URL in der Meldung trägt `p=PASSWORT` (siehe qslcards.redact).
             logger.warning(
                 "HamQTH-Lookup für %s fehlgeschlagen: %s",
@@ -89,6 +94,7 @@ class HamQTHClient:
                 logger.info("HamQTH-Session abgelaufen, melde neu an.")
                 self._session_id = None
                 return self._lookup(call, allow_reauth=False)
+            self.last_failed = "not found" not in error.lower()
             logger.warning("HamQTH meldet für %s: %s", call, error)
             return None
 

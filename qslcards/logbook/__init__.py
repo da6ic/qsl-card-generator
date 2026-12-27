@@ -15,14 +15,16 @@ hier ist „leer" ein Fehler statt eines Ergebnisses.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from pathlib import Path
 
 from qslcards.logbook import adif, cabrillo
 from qslcards.logbook.models import QSO
+from qslcards.logbook.text import read_log
 
 __all__ = [
     "qsl_already_sent",
+    "qsl_ignored",
+    "skips_paper_qsl",
     "QSO",
     "LogFormatError",
     "FORMAT_ADIF",
@@ -37,11 +39,6 @@ FORMAT_ADIF = "adif"
 FORMAT_CABRILLO = "cabrillo"
 
 FORMAT_LABELS: dict[str, str] = {FORMAT_ADIF: "ADIF", FORMAT_CABRILLO: "Cabrillo"}
-
-_PARSERS: dict[str, Callable[[str], list[QSO]]] = {
-    FORMAT_ADIF: adif.parse_text,
-    FORMAT_CABRILLO: cabrillo.parse_text,
-}
 
 _START_OF_LOG_RE = re.compile(r"^\s*START-OF-LOG:", re.MULTILINE | re.IGNORECASE)
 _QSO_LINE_RE = re.compile(r"^\s*X?-?QSO:", re.MULTILINE | re.IGNORECASE)
@@ -58,7 +55,26 @@ def qsl_already_sent(qso: QSO) -> bool:
     ADIF-Feld `QSL_SENT` = Y (bei Wavelog das gleichnamige Feld der API).
     Solche QSOs bekommen keine Karte mehr.
     """
-    return (qso.raw.get("qsl_sent") or "").strip().upper() == "Y"
+    return _qsl_sent_status(qso) == "Y"
+
+
+def qsl_ignored(qso: QSO) -> bool:
+    """True bei `QSL_SENT` = I („ignorieren/ungültig")."""
+    return _qsl_sent_status(qso) == "I"
+
+
+def skips_paper_qsl(qso: QSO) -> bool:
+    """Bekommt das QSO laut Log keine Karte? Einzige Regel für Datei und Wavelog.
+
+    Nur `Y` und `I`. `N` heißt laut ADIF zwar „nicht senden", Wavelog (und
+    andere Logger) setzen es aber bei **jedem** neuen QSO als „noch nicht
+    gesendet" — wer es ausließe, druckte für solche Logs gar nichts mehr.
+    """
+    return qsl_already_sent(qso) or qsl_ignored(qso)
+
+
+def _qsl_sent_status(qso: QSO) -> str:
+    return (qso.raw.get("qsl_sent") or "").strip().upper()
 
 
 def detect_format(text: str) -> str | None:
@@ -78,8 +94,9 @@ def detect_format(text: str) -> str | None:
     return None
 
 
-def parse_text(text: str) -> list[QSO]:
-    """Erkennt das Format und liefert die QSOs. Ohne verwertbares Ergebnis:
+def parse_text(text: str, encoding: str = "utf-8") -> list[QSO]:
+    """Erkennt das Format und liefert die QSOs. `encoding` ist der Zeichensatz
+    der Datei (für die ADIF-Feldlängen). Ohne verwertbares Ergebnis:
     `LogFormatError` (die GUI unterscheidet das von `OSError`)."""
     fmt = detect_format(text)
     if fmt is None:
@@ -87,7 +104,7 @@ def parse_text(text: str) -> list[QSO]:
             "Unbekanntes Format: weder ADIF (<EOH>/<EOR>/<CALL:…>) "
             "noch Cabrillo (START-OF-LOG:/QSO:)."
         )
-    qsos = _PARSERS[fmt](text)
+    qsos = adif.parse_text(text, encoding) if fmt == FORMAT_ADIF else cabrillo.parse_text(text)
     if not qsos:
         raise LogFormatError(f"{FORMAT_LABELS[fmt]}-Datei erkannt, aber ohne verwertbare QSOs.")
     return qsos
@@ -95,5 +112,4 @@ def parse_text(text: str) -> list[QSO]:
 
 def parse_file(path: str | Path) -> list[QSO]:
     """Liest eine Logdatei (ADIF oder Cabrillo) und liefert die enthaltenen QSOs."""
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        return parse_text(fh.read())
+    return parse_text(*read_log(path))

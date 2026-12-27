@@ -82,7 +82,7 @@ def build_palette(name: str, base_hue: float = BASE_HUE) -> Palette:
     h0 = base_hue
     success, danger, warning = (h0 - 60.0, h0 + 150.0, h0 + 210.0)
     if name == "dark":
-        # Stufenleiter der Neutraltöne: 8 · 12 · 16 · 24 … 42 · 64 · 90 % Helligkeit.
+        # Stufenleiter der Neutraltöne: 8 · 12 · 16 · 24 … 50 · 64 · 90 % Helligkeit.
         return Palette(
             name="dark",
             bg=hsl(h0, 30, 8),
@@ -90,7 +90,7 @@ def build_palette(name: str, base_hue: float = BASE_HUE) -> Palette:
             surface_alt=hsl(h0, 24, 16),
             text=hsl(h0, 15, 90),
             text_muted=hsl(h0, 12, 64),
-            text_disabled=hsl(h0, 10, 42),
+            text_disabled=hsl(h0, 10, 50),
             border=hsl(h0, 20, 24),
             accent=hsl(h0, 85, 55),
             accent_hover=hsl(h0, 85, 63),
@@ -100,7 +100,7 @@ def build_palette(name: str, base_hue: float = BASE_HUE) -> Palette:
             warning=hsl(warning, 90, 58),
             danger=hsl(danger, 80, 64),
         )
-    # Hell: dieselbe Leiter gespiegelt (96 · 100 · 92 · 82 … 62 · 38 · 12 %).
+    # Hell: dieselbe Leiter gespiegelt (96 · 100 · 92 · 82 … 52 · 38 · 12 %).
     return Palette(
         name="light",
         bg=hsl(h0, 25, 96),
@@ -108,10 +108,10 @@ def build_palette(name: str, base_hue: float = BASE_HUE) -> Palette:
         surface_alt=hsl(h0, 25, 92),
         text=hsl(h0, 30, 12),
         text_muted=hsl(h0, 12, 38),
-        text_disabled=hsl(h0, 8, 62),
+        text_disabled=hsl(h0, 8, 52),
         border=hsl(h0, 18, 82),
-        accent=hsl(h0, 90, 32),
-        accent_hover=hsl(h0, 90, 26),
+        accent=hsl(h0, 90, 30),
+        accent_hover=hsl(h0, 90, 24),
         accent_text=hsl(h0, 0, 100),
         select_bg=hsl(h0, 60, 88),
         success=hsl(success, 60, 30),
@@ -128,6 +128,7 @@ PALETTES = {"light": LIGHT, "dark": DARK}
 # --- Maße (eine Quelle der Wahrheit für Abstände/Größen) -------------------
 PAD_SECTION = 8  # Außenabstand zwischen zwei Abschnitten
 PAD_INNER = 8  # Innenabstand eines Abschnitts
+MENU_ITEM_PAD = 3  # Luft um die Einträge aufgeklappter Menüs
 GAP_ROW = 3  # vertikaler Abstand zweier Eingabezeilen
 GAP_COL = 6  # horizontaler Abstand Label -> Eingabefeld
 ROW_HEIGHT = 24  # Zeilenhöhe der Vorschau-Tabelle
@@ -280,6 +281,11 @@ def apply(root: tk.Misc, mode: str | None) -> Palette:
     return pal
 
 
+def rule(parent: tk.Misc) -> ttk.Frame:
+    """Waagerechte 1-px-Trennlinie in der Rahmenfarbe des Themas."""
+    return ttk.Frame(parent, style="Rule.TFrame", height=1)
+
+
 def _configure_styles(style: ttk.Style, pal: Palette) -> None:
     """Alle ttk-Styles der App. Reihenfolge: Basis -> Widgets -> Sonderstyles."""
     style.configure(
@@ -349,7 +355,9 @@ def _configure_styles(style: ttk.Style, pal: Palette) -> None:
         bordercolor=pal.border,
         lightcolor=pal.surface,
         darkcolor=pal.surface,
-        relief="flat",
+        # Nicht „flat": damit zeichnet clam gar keinen Rahmen, und weiße Knöpfe
+        # verschwinden auf der weißen Navigationsleiste.
+        relief="raised",
         padding=(10, 4),
         anchor="center",
     )
@@ -442,8 +450,9 @@ def _configure_styles(style: ttk.Style, pal: Palette) -> None:
             foreground=pal.text,
             indicatorbackground=pal.surface,
             indicatorforeground=pal.accent_text,
-            upperbordercolor=pal.border,
-            lowerbordercolor=pal.border,
+            # Kräftiger als `border`: das leere Kästchen besteht nur aus Rahmen.
+            upperbordercolor=pal.text_disabled,
+            lowerbordercolor=pal.text_disabled,
             focuscolor=pal.accent,
             padding=2,
         )
@@ -465,7 +474,9 @@ def _configure_styles(style: ttk.Style, pal: Palette) -> None:
             lowerbordercolor=[("selected", pal.accent), ("active", pal.accent)],
         )
 
-    style.configure("TSeparator", background=pal.border)
+    # Trennlinien (`rule`): ttk.Separator leitet seine beiden Linien selbst aus der
+    # Farbe ab — im hellen Thema fast schwarz, im dunklen fast weiß.
+    style.configure("Rule.TFrame", background=pal.border)
     style.configure(
         "TProgressbar",
         background=pal.accent,
@@ -482,6 +493,10 @@ def _configure_styles(style: ttk.Style, pal: Palette) -> None:
         bordercolor=pal.bg,
         arrowcolor=pal.text_muted,
         relief="flat",
+        # Die Griffrillen zeichnet clam in lightcolor/darkcolor — hier der
+        # Fensterfarbe: der Balken sah aus wie in zwei Teile zerschnitten.
+        gripcount=0,  # Tk 8.6
+        gripsize=0,  # Tk 9
     )
     style.map("TScrollbar", background=[("active", pal.text_disabled)])
 
@@ -636,7 +651,10 @@ def _options_for(widget: tk.Misc, pal: Palette) -> dict[str, str]:
             "activebackground": pal.accent,
             "activeforeground": pal.accent_text,
             "selectcolor": pal.accent,
-            "borderwidth": 0,
+            # Aufgeklappte Menüs brauchen eine Kante (sonst fließen sie in die
+            # gleichfarbige Kopfleiste) und etwas Luft um die Einträge.
+            "borderwidth": 1 if isinstance(widget.master, tk.Menu) else 0,
+            "activeborderwidth": MENU_ITEM_PAD if isinstance(widget.master, tk.Menu) else 0,
         }
     if isinstance(widget, tk.Text):
         return {

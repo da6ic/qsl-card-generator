@@ -7,6 +7,7 @@ import json
 import pytest
 
 from qslcards import config as cfg
+from qslcards.logbook import skips_paper_qsl
 from qslcards.wavelog import (
     PaperQslMark,
     WavelogClient,
@@ -14,7 +15,6 @@ from qslcards.wavelog import (
     normalize_base_url,
     qso_from_json,
 )
-from qslcards.wavelog.client import paper_qsl_already_sent
 
 
 class _Resp:
@@ -88,7 +88,7 @@ def test_qso_from_json_maps_the_card_fields():
     assert qso.mode == "FT8"  # Submode gewinnt, wie beim ADIF-Import
     assert qso.band == "20m"
     assert qso.raw["wavelog_id"] == "4886"
-    assert not paper_qsl_already_sent(qso)
+    assert not skips_paper_qsl(qso)
 
 
 def test_qso_from_json_skips_unusable_entries():
@@ -324,3 +324,21 @@ def test_keyring_entry_uses_the_normalized_address(monkeypatch):
     assert secret.load_key("old.example.com") == "wl2_old"
     secret.delete_key("old.example.com")
     assert secret.load_key("old.example.com") == ""
+
+
+@pytest.mark.parametrize(
+    ("freq", "expected"),
+    [
+        (14074000, "14.074"),
+        (472500, "0.4725"),  # 630 m in Hz
+        (136000, "0.136"),
+        ("14.074", "14.074"),  # schon MHz
+        (14074, None),  # kHz? nicht raten, die Karte nimmt das Band
+        (0, None),
+    ],
+)
+def test_frequency_units(freq, expected):
+    qso = qso_from_json(
+        {"id": 1, "call": "DL1ABC", "qso_date": "2026-10-19 14:38:00", "freq": freq}
+    )
+    assert qso.freq == expected

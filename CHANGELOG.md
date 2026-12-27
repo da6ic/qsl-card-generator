@@ -3,6 +3,78 @@
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 Versionsnummern setzt `scripts/release.py`, nie die Hand.
 
+## [Unveröffentlicht]
+
+### Neu
+- **Frontbild per Drag & Drop**: die Bilddatei einfach auf den Bereich „Frontbild"
+  ziehen. Was kein lesbares Bild ist, wird gemeldet und ersetzt das bisherige nicht.
+
+### Behoben
+- **Abgebrochener Lookup**: nicht mehr abgefragte Stationen standen still auf
+  „Büro, Drucken: Ja". Jetzt zeigen sie Via „offen" und werden erst gedruckt,
+  wenn sie nachgeholt oder von Hand freigegeben sind.
+- QSOs mit `QSL_SENT = I` („ignorieren") bekommen keine Karte mehr. `N` wird
+  weiter gedruckt, weil Wavelog es bei jedem neuen QSO setzt.
+- Menüleiste unter Tk 8.6: kein leerer Abreiß-Eintrag mehr.
+- Installation aus der Quelle (`install-from-source.sh`): löscht nur noch, was sie
+  selbst angelegt hat (ein falsches `INSTALL_DIR` konnte fremde Ordner treffen),
+  prüft rsync und Python ≥ 3.11 vorab, behält `config.yaml.defekt` beim Update und
+  schreibt ein Protokoll („Hilfe ▸ Protokoll anzeigen").
+- Wavelog: Frequenzen im 630-m- und 2200-m-Band standen in Hz auf der Karte.
+- **Wavelog: Markieren in der falschen Instanz.** Wurde die Adresse nach dem Laden
+  geändert, gingen die Markierungen an die neue Adresse und trafen dort fremde
+  QSOs. Jetzt wird das abgelehnt, bis die QSOs neu geladen sind.
+- **Netzausfall beim Lookup**: die betroffenen Stationen galten 180 Tage lang als
+  „nicht gefunden". Jetzt werden sie nicht gemerkt, die Statuszeile nennt ihre
+  Zahl und „Neu abrufen" versucht es noch einmal; schon Bekanntes bleibt dabei.
+- Ein fehlerhaftes ADIF mit negativer Feldlänge fror das Programm ein.
+- Logs in Windows-1252 oder UTF-16: Umlaute und Feldlängen stimmen jetzt.
+- Eine `config.yaml` in falschem Zeichensatz oder mit unpassenden Werten bringt
+  den Start nicht mehr zum Absturz.
+- Schließen direkt nach einer Eingabe verlor diese Eingabe.
+- PDF: scheitert das Erzeugen, bleibt die bisherige Datei erhalten statt einer
+  halben. Ist sie noch in einem anderen Programm geöffnet, sagt die Meldung das.
+- Frontbild: Handyfotos mit vermerkter Drehung liegen nicht mehr auf der Seite;
+  ein unter demselben Namen ersetztes Bild bekommt die richtigen Maße.
+- Konnte die Adressliste (CSV) nicht gespeichert werden, erscheint ein Hinweis.
+- Markieren bricht nach drei Netzfehlern in Folge ab, statt je QSO 20 s zu warten.
+- **Vorschau: Änderungen von Hand gingen verloren**, sobald man danach QR-Code,
+  Kartenmodus, PSE/TNX oder „Schon gesendete anzeigen" umschaltete oder „Neu
+  abrufen" drückte — abgewählte Karten wurden wieder mitgedruckt. Jetzt bleiben
+  Drucken, Via, Manager und Remarks erhalten, bis ein Log neu geladen wird.
+- Ohne Schlüsselbund war der Text neben dem Häkchen im schmalen Fenster
+  abgeschnitten; dort steht jetzt kurz „Kein Schlüsselbund".
+- Zwei schnelle Klicks auf „Drucken" schalten zweimal um statt nur einmal.
+- Mikrowellenbänder (auch QO-100): das Band fehlte im QR-Code, und bei Logs ohne
+  Frequenz blieb die Spalte FREQ leer.
+- Schritt 4: der Auswahlpfeil der Most-Wanted-Kategorie war abgeschnitten.
+- **Optik**: Knöpfe haben wieder einen sichtbaren Rand (im hellen Thema waren
+  „Zurück" und „Durchsuchen…" weiß auf weiß), leere Kästchen und ausgegraute Zeilen
+  sind besser zu erkennen, Trennlinien und Handbuch-Rahmen nicht mehr schwarz bzw.
+  weiß, aufgeklappte Menüs heben sich vom Fenster ab. Scrollbalken erscheinen nur
+  noch, wenn etwas zu scrollen ist, und sehen nicht mehr zweigeteilt aus.
+- Menü unter Windows/Linux: „Strg+Umschalt+R" statt „Ctrl+Shift+R". Fehlende oder
+  gesperrte Dateien werden auf Deutsch gemeldet statt mit „[Errno 2] …".
+- „Config automatisch gespeichert" verdeckt keine Fehlermeldung mehr; der Hinweis
+  neben „Weiter" verschwindet, sobald das Fehlende eingetragen ist.
+- Linux: Strg+A wählt im Eingabefeld alles aus (sprang nur an den Zeilenanfang).
+- Gibt es den Zielordner nicht oder ist er schreibgeschützt, sagt die Meldung das
+  auf Deutsch.
+- Eine zu lang eingefügte Bemerkung wird auf 80 Zeichen gekürzt statt verworfen.
+
+### Geändert
+- **„PDF erzeugen" steht im letzten Schritt unten rechts**, an derselben Stelle wie
+  sonst „Weiter".
+- **Die Oberfläche passt sich der Fenstergröße an**: Texte brechen um, Blöcke
+  rutschen bei wenig Breite untereinander, die Vorschautabelle bekommt bei Bedarf
+  einen waagerechten Scrollbalken. Das Fenster lässt sich bis 440 × 360
+  verkleinern und startet nie größer als der Bildschirm.
+- PDF mit QR-Code entsteht etwa dreimal so schnell.
+- Rückfrage vor dem Markieren in Wavelog nennt bei vielen QSOs die Dauer.
+- Lizenztext der DejaVu-Schriften liegt bei.
+- Intern: mypy in der CI, feste Versionen für die Release-Builds
+  (`packaging/requirements-lock.txt`), CLAUDE.md bereinigt.
+
 ## [0.4.3] – 2026-11-29
 
 ### Behoben

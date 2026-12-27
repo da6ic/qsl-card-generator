@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .models import QSO
+from .text import read_log
 
 logger = logging.getLogger(__name__)
 
@@ -120,8 +121,7 @@ _GRID_RE = re.compile(r"^[A-R]{2}\d{2}(?:[A-X]{2})?$")
 
 def parse_file(path: str | Path) -> list[QSO]:
     """Liest eine Cabrillo-Datei und liefert die enthaltenen QSOs."""
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        return parse_text(fh.read())
+    return parse_text(read_log(path)[0])
 
 
 def parse_text(text: str) -> list[QSO]:

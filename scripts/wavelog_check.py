@@ -39,7 +39,10 @@ if str(ROOT) not in sys.path:
 from qslcards.wavelog import PaperQslMark, WavelogClient, WavelogError  # noqa: E402
 
 # Felder, die im Beispiel-QSO durch Platzhalter ersetzt werden (Datenschutz).
-_PRIVATE = {"call", "name", "qth", "address", "email", "gridsquare", "comment", "notes"}
+_PRIVATE = {
+    *("call", "name", "qth", "address", "email", "gridsquare", "comment", "notes"),
+    *("qsl_via", "darc_dok", "state", "cnty", "sig_info", "sota_ref", "pota_ref", "wwff_ref"),
+}
 
 
 def _anonymize(item: dict) -> dict:

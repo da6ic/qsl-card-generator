@@ -15,6 +15,9 @@ from qslcards.lookup import secret as lookup_secret
 
 
 class LookupMixin:
+    # Rufzeichen, für die beim letzten Lauf ein Anbieter nicht erreichbar war.
+    _lookup_unreachable: set[str] = set()
+
     # ------------------------------------------------------- Zugangsdaten
     def _lookup_credentials(self) -> LookupCredentials:
         """Zugangsdaten aus Schritt 3 — nur zur Laufzeit, nie aus der Config.
@@ -137,7 +140,12 @@ class LookupMixin:
         if self._lookup_running or not self.qsos:
             return
         calls = self._lookup_calls_needed()
-        unresolved = [c for c in calls if self.lookups.get((c or "").strip().upper()) is None]
+        unresolved = [
+            c
+            for c in calls
+            if self.lookups.get((c or "").strip().upper()) is None
+            or (c or "").strip().upper() in self._lookup_unreachable
+        ]
         self._start_lookups(unresolved or calls, force=True)
 
     def _lookups_progress(self, progress: LookupProgress) -> None:
@@ -157,6 +165,7 @@ class LookupMixin:
             self._report_auth_errors(auth_errors)
             return
 
+        self._lookup_unreachable = set(outcome.unreachable)
         calls = {(q.call or "").strip().upper() for q in self._visible_qsos() if q.call}
         total = len(calls)
         found = sum(1 for c in calls if self.lookups.get(c) is not None)
@@ -164,6 +173,17 @@ class LookupMixin:
             text = (
                 f"Lookup abgebrochen – {found}/{total} Stationen gefunden. "
                 "„Neu abrufen“ holt den Rest."
+            )
+            missing = sum(1 for c in calls if c not in self.lookups)
+            if missing:
+                text += f" {missing} offen, werden nicht gedruckt."
+            self.preview.set_status(text)
+            self.status.set(text, "error")
+            return
+        if outcome.unreachable:
+            text = (
+                f"Anbieter bei {len(outcome.unreachable)} von {total} Stationen nicht "
+                "erreichbar – „Neu abrufen“ versucht es noch einmal."
             )
             self.preview.set_status(text)
             self.status.set(text, "error")

@@ -187,6 +187,8 @@ class ChainedLookup:
         self._providers = list(providers)
         self._cache = cache
         self._degraded = degraded or (lambda: False)
+        # War beim letzten `lookup` ein Anbieter nicht erreichbar?
+        self.last_failed = False
 
     def lookup(self, call: str, *, force: bool = False) -> LookupResult | None:
         """Schlägt `call` nach. Mit `force=True` wird der Cache **übersprungen**
@@ -194,6 +196,7 @@ class ChainedLookup:
         gecachten Eintrag erneut zu versuchen. Das Ergebnis wird trotzdem gecacht.
         """
         call = (call or "").strip().upper()
+        self.last_failed = False
         if not call:
             return None
 
@@ -209,9 +212,19 @@ class ChainedLookup:
                 # Nichts mehr nachzufüllen → kein weiterer Netz-Call.
                 break
             found = provider.lookup(call)
+            self.last_failed |= bool(getattr(provider, "last_failed", False))
             if found is None or found.is_empty():
                 continue
             result = found if result is None else result.merged_with(found)
+
+        if self.last_failed:
+            # Netzausfall ist kein „nicht gefunden": nichts schreiben, sonst
+            # gälte es 180 Tage. Was der Cache schon weiß, gilt weiter (auch
+            # bei „Neu abrufen").
+            known = self._cache.get(call) if self._cache is not None else None
+            if known is None or known.is_empty():
+                return result
+            return known if result is None else result.merged_with(known)
 
         if self._cache is not None and not self._degraded():
             self._cache.set(call, result or LookupResult(call=call, source="none"))

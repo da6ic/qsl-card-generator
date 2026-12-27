@@ -362,6 +362,8 @@ Für die **Implementierung**:
   GDXF. Die `cty.dat` (AD1C, MIT-Lizenz, `qslcards/assets/dxcc/LICENSE-cty.txt`)
   liegt dagegen bei und wird nach 14 Tagen erneuert; die Nummerntabelle dazu
   stammt mit Einverständnis aus dem „DXCC-Filter" eines Vereinskollegen.
+- Die Schrift DejaVu Sans auf den Karten steht unter eigener, freier Lizenz
+  (`qslcards/assets/fonts/LICENSE-DejaVu.txt`).
 - Das Programm-Icon wird aus `qslcards/assets/icons/app_icon.svg` erzeugt. Nach
   einer Änderung am SVG die PNG/ICO/ICNS-Dateien neu rendern:
   `python scripts/make_icon.py`.

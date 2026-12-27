@@ -17,10 +17,12 @@ import pytest
 
 from qslcards import config as cfg
 from qslcards import mostwanted
+from qslcards.controllers.lookup_runner import LookupOutcome
 from qslcards.gui import app as appmod
 from qslcards.gui import sections
 from qslcards.lookup.base import LookupResult
 from qslcards.pdf.geometry import PRINT_MARGIN_MAX
+from qslcards.wavelog import PaperQslMark
 
 ADIF = (
     "<call:5>DL1AA<qso_date:8>20240102<time_on:4>1200<band:3>20m"
@@ -75,6 +77,8 @@ def app(tmp_path, monkeypatch):
         application = appmod.App()
     except tk.TclError as exc:  # kein Display -> Test überspringen
         pytest.skip(f"kein Tk-Display: {exc}")
+    # Unabhängig vom Bildschirm der Testmaschine (das Fenster passt sich ihm an).
+    application.geometry("1000x780")
     # Fenster einmal abbilden lassen: an ein noch nicht gemapptes Widget
     # verschickt `event_generate` nichts. Unter Homebrew-Tk war es schon
     # gemappt, unter python.org-Tk (9.0.4) gingen <FocusOut>/<Button-1> verloren.
@@ -181,7 +185,7 @@ def test_auto_lookup_fills_via_and_manager(app, tmp_path):
     assert rows["DL3CC"]["print"] == "Nein"
     assert {c.recipient_call for c in app.preview.included_cards()} == {"DL1AA", "DL2BB"}
     # „PDF erzeugen" nach dem Lookup wieder aktiv.
-    assert str(app.output_section.generate_btn["state"]) == "normal"
+    assert str(app.wizard.finish_btn["state"]) == "normal"
 
 
 def _load_with_rejected_login(app, tmp_path, provider="HamQTH", message="Wrong user name or pass"):
@@ -307,7 +311,7 @@ def test_without_credentials_all_default_via(app, tmp_path):
     _load(app, tmp_path)
     rows = _row_map(app)
     assert all(rows[c]["via"] == "Büro" for c in ("DL1AA", "DL2BB", "DL3CC"))
-    assert str(app.output_section.generate_btn["state"]) == "normal"
+    assert str(app.wizard.finish_btn["state"]) == "normal"
 
 
 def test_priority_change_toggles_print_without_removing_rows(app, tmp_path):
@@ -513,7 +517,7 @@ def test_theme_applied_on_start(app):
     assert style.theme_use() == "clam"
     assert style.lookup("Accent.TButton", "background") == app.palette.accent
     # Der Erzeugen-Button ist der Primärbutton.
-    assert str(app.output_section.generate_btn.cget("style")) == "Accent.TButton"
+    assert str(app.wizard.finish_btn.cget("style")) == "Accent.TButton"
 
 
 def test_remarks_counter_follows_input(app):
@@ -545,11 +549,12 @@ def test_remarks_entry_still_enforces_the_limit(app):
 
     entry = app.remarks_section.remarks_entry
     assert str(entry.cget("validate")) == "key"
-    # validatecommand ist "<befehlsname> %P" -> für den direkten Aufruf muss der
-    # Platzhalter für den vorgeschlagenen Text abgeschnitten werden.
-    command = str(entry.cget("validatecommand")).rsplit(" ", 1)[0]
-    assert app.call(command, "x" * REMARKS_MAX_LEN) in (1, "1", True)
-    assert app.call(command, "x" * (REMARKS_MAX_LEN + 1)) in (0, "0", False)
+    # validatecommand ist "<befehlsname> %P %S %i %d" -> für den direkten Aufruf
+    # zählt nur der Befehlsname.
+    command = str(entry.cget("validatecommand")).split(" ", 1)[0]
+    assert app.call(command, "x" * REMARKS_MAX_LEN, "x", "79", "1") in (1, "1", True)
+    too_long = "x" * (REMARKS_MAX_LEN + 1)
+    assert app.call(command, too_long, "x", "80", "1") in (0, "0", False)
 
 
 def test_listbox_selection_uses_theme_color(app):
@@ -708,6 +713,8 @@ def test_print_margin_toggle_does_not_move_the_radios(app):
 
     (Ein `rowspan` über die Radio-Zeilen täte genau das: Tk verteilt die Höhe
     des übergreifenden Widgets auf die übersprungenen Zeilen.)"""
+    app.wizard.go(appmod.STEP_PRINT, check=False)
+    app.update()
     section = app.printmode_section
 
     def positions():
@@ -845,9 +852,9 @@ def test_menu_generate_entry_follows_button_state(app, tmp_path):
     running = mock.PropertyMock(return_value=True)
     with mock.patch.object(appmod.LookupRunner, "running", running):
         app._update_generate_state()
-        assert str(app.output_section.generate_btn["state"]) == "disabled"
+        assert str(app.wizard.finish_btn["state"]) == "disabled"
     app._update_generate_state()
-    assert str(app.output_section.generate_btn["state"]) == "normal"
+    assert str(app.wizard.finish_btn["state"]) == "normal"
 
 
 def test_open_recent_log_loads_it(app, tmp_path):
@@ -941,6 +948,7 @@ def test_page_wheel_handles_platform_deltas(app):
     die Verdrahtung mit dem Canvas.)
     """
     canvas = app.body.canvas
+    app.body.overflow = True  # die Seite ist höher als das Fenster
     scrolled = []
     canvas.yview_scroll = lambda step, what: scrolled.append(step)  # type: ignore[method-assign]
     wheel = app.body._on_mousewheel
@@ -1158,11 +1166,16 @@ def test_typed_image_path_shows_thumbnail(app, tmp_path):
     app.image_section.path_var.set(str(tmp_path / "fehlt.png"))
     app._on_image_entry_commit()
     assert app._thumb is None
-    assert "Bild-Fehler" in str(app.image_section.thumb_label.cget("text"))
+    assert str(app.image_section.thumb_label.cget("text")) == "Bild nicht gefunden"
+
+    (tmp_path / "text.png").write_text("kein Bild")
+    app.image_section.path_var.set(str(tmp_path / "text.png"))
+    app._on_image_entry_commit()
+    assert str(app.image_section.thumb_label.cget("text")) == "Kein lesbares Bild"
 
     app.image_section.path_var.set("")
     app._on_image_entry_commit()
-    assert str(app.image_section.thumb_label.cget("text")) == "keine Vorschau"
+    assert str(app.image_section.thumb_label.cget("text")) == app.image_section.empty_text
 
 
 def test_done_message_keeps_file_names_whole():
@@ -1370,7 +1383,7 @@ def test_generate_waits_for_the_mostwanted_list(app, tmp_path):
     _load(app, tmp_path, log=MW_ADIF)
     app._mostwanted_running = True
     app._update_generate_state()
-    assert str(app.output_section.generate_btn.cget("state")) == "disabled"
+    assert str(app.wizard.finish_btn.cget("state")) == "disabled"
     with (
         mock.patch.object(appmod, "messagebox") as box,
         mock.patch.object(appmod, "generate") as gen,
@@ -1505,4 +1518,203 @@ def test_review_step_fills_the_window_without_page_scroll(app, tmp_path):
     assert scrolled == []
     app.wizard.go(appmod.STEP_CARDS, check=False)
     app.update()
-    assert not app.body.fill and app.body.vscroll.winfo_ismapped()
+    assert not app.body.fill
+
+
+def test_closing_saves_a_pending_change(app):
+    """Wer direkt nach der letzten Eingabe schließt, verlor sie (600 ms Verzögerung)."""
+    app.sender_section.vars["name"].set("Letzte Eingabe")
+    assert app._save_after_id is not None
+    with mock.patch.object(appmod.tk.Tk, "destroy"):  # das Fixture schließt selbst
+        app.destroy()
+    assert cfg.load(appmod.CONFIG_PATH).sender.name == "Letzte Eingabe"
+
+
+def test_marking_refuses_a_changed_wavelog_address(app):
+    """Dieselben ID-Nummern wären in einer anderen Instanz fremde QSOs."""
+    app.wavelog_section.url.set("https://a.example.org")
+    app._wavelog.prepare_load([], "https://a.example.org")
+    app._pending_marks = [PaperQslMark("1")]
+    app.wavelog_section.url.set("https://b.example.org")
+    with mock.patch.object(app, "_run_wavelog") as run:
+        app._wavelog_mark_pending()
+    run.assert_not_called()
+    assert "geändert" in app.status.status_var.get()
+
+
+def test_unreachable_provider_is_reported_and_retried(app, tmp_path):
+    _load(app, tmp_path)
+    call = app.qsos[0].call
+    app._lookups_done(LookupOutcome(1, {call: None}, unreachable=[call]))
+    assert app._lookup_unreachable == {call}
+    with mock.patch.object(app, "_start_lookups") as start:
+        app._refresh_lookups()
+    assert call in start.call_args.args[0]
+
+
+# -- Handänderungen in der Vorschau überstehen einen Neuaufbau ----------------
+
+
+def _first(app):
+    return app.preview.tree.get_children()[0]
+
+
+@pytest.mark.parametrize("trigger", ["qr", "mark", "sent", "station"])
+def test_manual_edits_survive_a_rebuild(app, tmp_path, trigger):
+    """Ein Klick auf „QR-Code" o. Ä. nahm abgewählte Karten wieder in den Druck."""
+    _load(app, tmp_path)
+    iid = _first(app)
+    call = _row_values(app, iid)["call"]
+    app.preview._commit_edit(iid, "via", "D")
+    app.preview._commit_edit(iid, "route", "DK1MGR")
+    app.preview._commit_edit(iid, "remarks", "Nur diese")
+    app.preview._toggle_print(iid)
+    before = _row_values(app, iid)
+    assert before["print"] == "Nein"
+
+    if trigger == "qr":
+        app.printmode_section.qr_check.invoke()
+    elif trigger == "mark":
+        app.sender_section.qsl_mark.set("TNX QSL")
+        app._rebuild_cards()
+    elif trigger == "sent":
+        app._on_show_sent_toggle()
+    else:
+        app.mode_section.radio_station.invoke()
+
+    after = [v for v in map(lambda i: _row_values(app, i), app.preview.tree.get_children())]
+    same = [v for v in after if v["call"] == call and v["remarks"] == "Nur diese"]
+    assert len(same) == 1
+    assert {k: same[0][k] for k in ("print", "via", "route")} == {
+        k: before[k] for k in ("print", "via", "route")
+    }
+
+
+def test_reloading_the_log_starts_without_manual_edits(app, tmp_path):
+    _load(app, tmp_path)
+    app.preview._commit_edit(_first(app), "route", "DK1MGR")
+    app.preview._commit_edit(_first(app), "remarks", "Nur diese")
+    _load(app, tmp_path)
+    assert "Nur diese" not in [card.remarks for card in app.preview.all_cards()]
+    assert "DK1MGR" not in [card.via_text for card in app.preview.all_cards()]
+
+
+def test_a_yes_before_marking_does_not_reprint_the_sent_card(app, tmp_path):
+    _load(app, tmp_path)
+    iid = _first(app)
+    app.preview._toggle_print(iid)
+    app.preview._toggle_print(iid)  # von Hand auf „Ja"
+    edits = app.preview.manual_edits()
+    card = app.preview._rows[iid][0]
+    card.already_sent = True
+    app.preview.set_cards([card], included=lambda _c: False)
+    app.preview.reapply_manual_edits(edits, lambda _c: False)
+    assert app.preview.included_cards() == []
+
+
+def test_fast_second_click_toggles_print_again(app, tmp_path):
+    """Tk meldet zwei schnelle Klicks als Klick + Doppelklick."""
+    _load(app, tmp_path)
+    app._goto_section(9)
+    app.update()
+    iid = _first(app)
+    before = _row_values(app, iid)["print"]
+    x, y, w, h = app.preview.tree.bbox(iid, "print")
+    for _ in range(2):
+        app.preview.tree.event_generate("<Button-1>", x=x + w // 2, y=y + h // 2)
+        app.preview.tree.event_generate("<ButtonRelease-1>", x=x + w // 2, y=y + h // 2)
+    app.update()
+    assert _row_values(app, iid)["print"] == before
+
+
+def test_pasting_a_long_remark_keeps_the_first_80_characters(app):
+    entry = app.remarks_section.remarks_entry
+    entry.insert(0, "abc")
+    entry.insert(1, "x" * 100)
+    app.update()
+    assert app.remarks_section.remarks.get() == "a" + "x" * 77 + "bc"
+    entry.insert("end", "y")  # die Prüfung ist noch aktiv
+    app.update()
+    assert len(app.remarks_section.remarks.get()) == 80
+
+
+def test_autosave_does_not_hide_an_error(app):
+    app.status.set("Wavelog: 0 markiert, 4 Fehler.", "error")
+    app._auto_save()
+    assert app.status.status_var.get() == "Wavelog: 0 markiert, 4 Fehler."
+    app.status.set("Bereit")
+    app._auto_save()
+    assert app.status.status_var.get() == "Config automatisch gespeichert"
+
+
+def test_no_section_is_cut_off_at_the_default_size(app):
+    app.geometry("1000x780")
+    app.update()
+    for step in range(6):
+        app.wizard.go(step, check=False)
+        app.update()
+        for frame in app._sections.values():
+            if frame.winfo_ismapped():
+                assert frame.winfo_width() >= frame.winfo_reqwidth(), (step, str(frame))
+
+
+def test_blocked_hint_shrinks_with_the_input_and_disappears(app, tmp_path):
+    app.wizard.next()
+    assert app.wizard.hint_var.get()
+    _load(app, tmp_path)
+    assert app.wizard.hint_var.get() == ""
+    app.wizard.go(1, check=False)
+    for var in app.sender_section.vars.values():
+        var.set("")
+    app.wizard.next()
+    assert "Rufzeichen" in app.wizard.hint_var.get()
+    app.sender_section.vars["callsign"].set("DL0MT")
+    assert "Rufzeichen" not in app.wizard.hint_var.get()
+    assert "Locator" in app.wizard.hint_var.get()
+
+
+def test_ctrl_a_selects_all(app):
+    """Das Menü nennt Strg+A; unter X11 sprang es nur an den Zeilenanfang."""
+    if app.tk.call("tk", "windowingsystem") != "x11":
+        pytest.skip("nur X11 belegt Strg+A anders")
+    app.wizard.go(1, check=False)
+    app.sender_section.vars["name"].set("Max Muster")
+    entry = app.sender_section.entries["name"]
+    entry.focus_force()
+    app.update()
+    entry.event_generate("<Control-a>")
+    app.update()
+    assert entry.selection_present() and entry.selection_get() == "Max Muster"
+
+
+def test_dropped_image_becomes_the_front_image(app, tmp_path):
+    from PIL import Image
+
+    text = tmp_path / "log.txt"
+    text.write_text("kein Bild", encoding="utf-8")
+    picture = tmp_path / "mein Bild ä.png"
+    Image.new("RGB", (60, 40), "red").save(picture)
+    app._on_image_drop([str(text), str(picture)])
+    assert app.image_section.path_var.get() == str(picture)
+    assert app._thumb is not None
+    assert app.status.level == "ok"
+
+    # Etwas Unlesbares ersetzt das gültige Bild nicht.
+    app._on_image_drop([str(text)])
+    assert app.image_section.path_var.get() == str(picture)
+    assert app.status.level == "error"
+
+
+def test_image_section_is_a_drop_target(app):
+    pytest.importorskip("tkinterdnd2")
+    assert app.image_section.empty_text == "Bild hierher ziehen"
+    assert app.image_section.frame.dnd_bind("<<Drop>>")
+
+
+def test_program_works_without_drag_and_drop(app, monkeypatch):
+    import sys
+
+    from qslcards.gui import filedrop
+
+    monkeypatch.setitem(sys.modules, "tkinterdnd2", None)
+    assert filedrop.accept_files(app.image_section.frame, lambda _paths: None) is False

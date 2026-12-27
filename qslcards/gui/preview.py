@@ -21,12 +21,13 @@ from qslcards import paths
 from qslcards.cards.builder import max_rows_for_remarks, normalize_station_cards
 from qslcards.lookup import VIA_CODES, VIA_LABELS, resolve_route
 
+from .responsive import Flow
 from .scrolling import bind_wheel, wheel_step
 from .sections import REMARKS_MAX_LEN, limit_entry_length
 from .theme import GAP_COL, Palette, palette_for
 
 if TYPE_CHECKING:
-    from qslcards.cards.models import Card
+    from qslcards.cards.models import Card, CardRow
 
 _COLUMNS = ("print", "call", "mw", "qsos", "via", "route", "remarks", "date", "utc")
 _HEADINGS = {
@@ -40,6 +41,7 @@ _HEADINGS = {
     "date": "Datum",
     "utc": "UTC",
 }
+_OPEN = "offen"  # Spalte „Via" nach abgebrochenem Lookup: Station nicht nachgeschlagen
 _PENDING = "…"  # Platzhalter, solange der Lookup für die Zeile noch läuft
 # Spalte „MW": DXCC-Gebiet unbekannt (kein Log-Feld, kein Lookup-Treffer) bzw.
 # Gebiet bekannt, aber ohne Rang (z. B. gelöscht oder nicht in der Liste).
@@ -60,6 +62,7 @@ _ICON_DIR = paths.resource_path("qslcards", "assets", "icons")
 _EDIT_ICON_PATH = _ICON_DIR / "edit_icon.svg"  # Stift: Text/Dropdown bearbeiten
 _TOGGLE_ICON_PATH = _ICON_DIR / "toggle_icon.svg"  # Schalter: Drucken Ja/Nein
 _ICON_HEIGHT = 13  # Zielhöhe der (Hover-)Icons in px
+REMARKS_MIN_WIDTH = 140  # schmaler wird „Remarks" nicht, dann wird gescrollt
 _HOVER_ICON_PAD = 4  # Abstand des Hover-Icons zum rechten Zellrand (px)
 _DEFAULT_HEADER_PX = 28  # Start-Header-Höhe (wird beim ersten set_cards nachgemessen)
 
@@ -105,19 +108,19 @@ class PreviewTable:
         header = ttk.Frame(self.frame)
         header.grid(row=0, column=0, columnspan=2, sticky="we", pady=(0, GAP_COL))
         self.status_var = tk.StringVar(value="")
-        ttk.Label(header, textvariable=self.status_var, style="Muted.TLabel").pack(side="left")
+        status = ttk.Label(header, textvariable=self.status_var, style="Muted.TLabel")
         self.refresh_btn = ttk.Button(header, text="Neu abrufen")
-        self.refresh_btn.pack(side="right")
         # Lookup abbrechen (Bewertung 2.4); nur während eines Laufs aktiv.
         self.cancel_btn = ttk.Button(header, text="Abbrechen", state="disabled")
-        self.cancel_btn.pack(side="right", padx=(0, GAP_COL))
         # Bewusster Nachdruck (Bewertung 1.3): schon gesendete QSOs einblenden,
         # ihre Zeilen stehen auf „Drucken: Nein" und werden einzeln angehakt.
         self.show_sent = tk.BooleanVar(value=False)
         self.show_sent_check = ttk.Checkbutton(
             header, text="Schon gesendete anzeigen", variable=self.show_sent
         )
-        self.show_sent_check.pack(side="right", padx=(0, GAP_COL * 2))
+        self.header_flow = Flow(
+            header, [status], [self.show_sent_check, self.cancel_btn, self.refresh_btn]
+        )
 
         # Icons laden (als Attribut halten gegen Garbage Collection). Schlägt das
         # Laden fehl (alte Tk-Version, fehlende Datei), bleibt es None und die
@@ -125,9 +128,9 @@ class PreviewTable:
         self._edit_icon = _load_svg_icon(self.frame, _EDIT_ICON_PATH, self._palette.text_muted)
         self._toggle_icon = _load_svg_icon(self.frame, _TOGGLE_ICON_PATH, self._palette.text_muted)
 
-        # height=6 -> immer mindestens ~5 Einträge sichtbar; bei mehr Karten
-        # scrollt die Tabelle intern (zusätzlich zum Seiten-Scroll).
-        self.tree = ttk.Treeview(self.frame, columns=_COLUMNS, show="headings", height=6)
+        # height=4 ist nur das Minimum für niedrige Fenster (samt Balken darunter
+        # noch ohne Seiten-Scroll); sonst füllt die Tabelle die ganze Höhe.
+        self.tree = ttk.Treeview(self.frame, columns=_COLUMNS, show="headings", height=4)
         # Nur „Remarks" wächst mit dem Fenster: dort steht der einzige lange
         # Text (bis 80 Zeichen). Wuchsen alle Spalten gleichmäßig, bekam die
         # Bemerkung den kleinsten Anteil und war schon bei 20 Zeichen abgeschnitten.
@@ -135,13 +138,13 @@ class PreviewTable:
             self.tree.column(col, width=70, anchor="center", stretch=False)
         # Die festen Breiten müssen Titel + Stift-Symbol fassen („Drucken ✎",
         # „Route/Manager ✎"), sie wachsen nicht mehr mit.
-        self.tree.column("print", width=82)
+        self.tree.column("print", width=92)
         self.tree.column("call", width=85)
         self.tree.column("mw", width=45)
         self.tree.column("qsos", width=60)
         self.tree.column("via", width=75)
         self.tree.column("route", width=125)
-        self.tree.column("remarks", width=200, anchor="w", stretch=True)
+        self.tree.column("remarks", width=200, minwidth=REMARKS_MIN_WIDTH, anchor="w", stretch=True)
         self.tree.column("date", width=78)
         self.tree.column("utc", width=58)
         self._apply_headings()  # nur Spaltentitel; der Stift kommt als Overlay
@@ -153,6 +156,17 @@ class PreviewTable:
         self.tree.configure(yscrollcommand=self._on_yview)
         self.tree.grid(row=1, column=0, sticky="nsew")
         self.scroll.grid(row=1, column=1, sticky="ns")
+        # Passt alles hinein, verschwindet der Balken; sein Platz bleibt frei,
+        # damit die Spalten nicht springen.
+        self.frame.columnconfigure(1, minsize=self.scroll.winfo_reqwidth())
+        self.scroll.grid_remove()
+        # Waagerecht scrollen, wenn das Fenster schmaler ist als alle Spalten; der
+        # Balken erscheint nur dann (`_on_xview`).
+        self.hscroll = ttk.Scrollbar(self.frame, orient="horizontal", command=self.tree.xview)
+        self.hscroll.grid(row=2, column=0, sticky="we")
+        self.hscroll.grid_remove()
+        self.tree.configure(xscrollcommand=self._on_xview)
+        self.tree.bind("<Shift-MouseWheel>", self._on_shift_wheel)
         self.frame.rowconfigure(1, weight=1)
         self.frame.columnconfigure(0, weight=1)
         self._configure_tags()
@@ -397,9 +411,29 @@ class PreviewTable:
         Scrollen einen offenen Editor (übernimmt wie „Fokus verloren"), damit er
         nicht an alter Pixelposition hängen bleibt; versteckt den Hover-Stift."""
         self.scroll.set(first, last)
+        if float(first) <= 0.0 and float(last) >= 1.0:
+            self.scroll.grid_remove()
+        else:
+            self.scroll.grid()
         if self._editor_commit is not None:
             self._editor_commit()
         self._hide_hover_icon()
+
+    def _on_xview(self, first: str, last: str) -> None:
+        """Wie `_on_yview`, waagerecht; blendet den Balken nach Bedarf ein."""
+        self.hscroll.set(first, last)
+        if float(first) <= 0.0 and float(last) >= 1.0:
+            self.hscroll.grid_remove()
+        else:
+            self.hscroll.grid()
+        if self._editor_commit is not None:
+            self._editor_commit()
+        self._hide_hover_icon()
+        self._place_header_icons()
+
+    def _on_shift_wheel(self, event: tk.Event) -> str:
+        self.tree.xview_scroll(wheel_step(event) * 30, "units")
+        return "break"
 
     def set_status(self, text: str) -> None:
         self.status_var.set(text)
@@ -474,6 +508,8 @@ class PreviewTable:
         (Karte wird nicht gedruckt), wird trotzdem der natürliche Weg der Station
         gezeigt (Fallback über die kanonische Reihenfolge, ignoriert die Linie), nie
         ein „—". Ob gedruckt wird, steht in der Spalte „Drucken"."""
+        if card.lookup_open and card.via_override is None:
+            return _OPEN
         code = (
             card.via_override
             or resolve_route(card.via_routes, self._active_priority)
@@ -510,6 +546,7 @@ class PreviewTable:
         self._rank = rank
         for iid, (card, _inc) in self._rows.items():
             inc = bool(included(card))
+            card.print_manual = None
             self._rows[iid] = (card, inc)
             values = list(self.tree.item(iid, "values"))
             values[0] = "Ja" if inc else "Nein"
@@ -525,6 +562,7 @@ class PreviewTable:
         if iid not in self._rows:
             return
         card, _inc = self._rows[iid]
+        card.print_manual = None
         self._rows[iid] = (card, included)
         values = list(self.tree.item(iid, "values"))
         values[0] = "Ja" if included else "Nein"
@@ -544,16 +582,61 @@ class PreviewTable:
             if iid in self._rows and self._rows[iid][1]
         ]
 
-    # -- Manuelle Remarks über einen Rebuild retten ------------------------
+    # -- Handänderungen über einen Rebuild retten --------------------------
+
+    def manual_edits(self) -> dict[tuple, tuple[str | None, str | None, bool | None]]:
+        """Je QSO-Zeile, deren Karte von Hand geändert wurde: (Via, Manager,
+        Drucken), jeweils None = nicht geändert. Remarks siehe
+        `manual_remark_cards`."""
+        edits = {}
+        for card, _inc in self._rows.values():
+            route = card.via_text if card.route_manual else None
+            if card.via_override is None and route is None and card.print_manual is None:
+                continue
+            for key in self._row_keys(card):
+                # Mit Versandstatus: ein „Ja" von vor dem Markieren darf die dann
+                # schon gesendete Karte nicht wieder zum Druck vormerken.
+                edits[(card.already_sent, *key)] = (card.via_override, route, card.print_manual)
+        return edits
+
+    def reapply_manual_edits(self, edits: dict, included: Callable[[Card], bool]) -> None:
+        """Setzt `manual_edits()` nach einem Rebuild wieder ein. Bei Karten mit
+        mehreren QSOs gilt die Änderung des ersten geänderten; „Nein" nur, wenn es
+        für alle QSOs der Karte galt (sonst fiele ein gewolltes QSO weg)."""
+        if not edits:
+            return
+        for iid, (card, _inc) in list(self._rows.items()):
+            found = [edits.get((card.already_sent, *key)) for key in self._row_keys(card)]
+            known = [edit for edit in found if edit is not None]
+            if not known:
+                continue
+            via = next((v for v, _r, _p in known if v is not None), None)
+            route = next((r for _v, r, _p in known if r is not None), None)
+            prints = {edit[2] if edit is not None else None for edit in found}
+            if via is not None:
+                card.via_override = via
+            if route is not None:
+                card.via_text, card.route_manual = route, True
+            inc = bool(included(card))
+            manual = True if True in prints else False if prints == {False} else None
+            self._rows[iid] = (card, inc if manual is None else manual)
+            card.print_manual = manual
+            self.tree.item(iid, values=self._card_values(*self._rows[iid]))
+        self._reapply_sort()
+        self._restripe()
 
     @staticmethod
-    def _row_keys(card: Card) -> list[tuple]:
-        """Stabile Kennung je QSO-Zeile der Karte: Rufzeichen + Datum + Zeit.
+    def _row_key(call: str, row: CardRow) -> tuple:
+        return (call, row.date_y, row.date_m, row.date_d, row.utc, row.freq_mhz, row.mode)
+
+    @classmethod
+    def _row_keys(cls, card: Card) -> list[tuple]:
+        """Stabile Kennung je QSO-Zeile: Rufzeichen, Datum, Zeit, Frequenz, Mode.
 
         Auf Zeilen-Ebene (nicht auf Karten-Ebene), damit die Zuordnung auch dann
         hält, wenn sich die Karten-Gruppierung durch einen geänderten Remarks-Zustand
         neu aufteilt (max. Zeilen mit/ohne Remarks unterschiedlich)."""
-        return [(card.recipient_call, r.date_y, r.date_m, r.date_d, r.utc) for r in card.rows]
+        return [cls._row_key(card.recipient_call, r) for r in card.rows]
 
     def manual_remark_cards(self) -> list[tuple[tuple, str]]:
         """Je manuell überschriebener Karte: (QSO-Zeilenschlüssel, Text)."""
@@ -567,7 +650,7 @@ class PreviewTable:
         """Stellt manuelle Bemerkungen nach einem Rebuild wieder her.
 
         `saved` stammt aus `manual_remark_cards()` (vor dem Rebuild) und bindet den
-        Text an einzelne QSO-Zeilen (Rufzeichen+Datum+Zeit), nicht an eine
+        Text an einzelne QSO-Zeilen (`_row_key`), nicht an eine
         Karten-Signatur. So überlebt die Zuordnung auch ein Neu-Splitten der Station
         (Zeilen/Karte hängt am Remarks-Zustand). Im Modus „pro Station" wird jede
         betroffene Station zeilenweise rekonstruiert; im Modus „pro QSO" (eine Zeile
@@ -621,7 +704,7 @@ class PreviewTable:
         # Läufe gleicher (Text, manuell?)-Zeilen bilden.
         runs: list[tuple[str, list, bool]] = []
         for r in rows:
-            key = (template.recipient_call, r.date_y, r.date_m, r.date_d, r.utc)
+            key = self._row_key(template.recipient_call, r)
             if key in manual_by_row:
                 text, manual = manual_by_row[key], True
             else:
@@ -663,6 +746,9 @@ class PreviewTable:
         """Doppelklick auf eine editierbare Zelle -> Editor über der Zelle."""
         cell = self._cell_at(event.x, event.y, _EDITABLE)
         if cell is None:
+            # Tk meldet den zweiten schnellen Klick nur als Doppelklick: in der
+            # Spalte „Drucken" zählt er als weiteres Umschalten.
+            self._on_click(event)
             return
         self._begin_edit_cell(*cell)
 
@@ -779,6 +865,7 @@ class PreviewTable:
             display = card.remarks
         else:  # "route" -> Manager-/Routentext auf der Karte
             card.via_text = value
+            card.route_manual = True
             display = card.via_text
 
         values = list(self.tree.item(iid, "values"))
@@ -821,7 +908,8 @@ class PreviewTable:
             self.tree.delete(i)
             del self._rows[i]
         for offset, part in enumerate(parts):
-            self._insert_card(part, inc, index + offset)
+            manual = part.print_manual
+            self._insert_card(part, inc if manual is None else manual, index + offset)
 
     @staticmethod
     def _station_key(card: Card) -> str:
@@ -931,6 +1019,7 @@ class PreviewTable:
             return
         card, inc = self._rows[iid]
         self.set_row_included(iid, not inc)
+        card.print_manual = not inc
         self.tree.selection_remove(iid)
         # Das Hover-Icon liegt ggf. noch mit dem Auswahl-Hintergrund auf der Zeile.
         if self._hover_iid == iid and self._hover_icon is not None:

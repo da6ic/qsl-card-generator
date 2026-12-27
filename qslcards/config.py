@@ -7,6 +7,7 @@ genannten Defaults aufgefüllt, unbekannte Felder ignoriert.
 from __future__ import annotations
 
 import logging
+import math
 import shutil
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -215,8 +216,32 @@ def _from_dict(cls: type[T], data: Any) -> T:
     if not isinstance(data, dict):
         return cls()
     known = {f.name for f in fields(cls)}
-    kwargs = {key: value for key, value in data.items() if key in known}
+    defaults = cls()
+    kwargs = {
+        key: _coerce(value, getattr(defaults, key)) for key, value in data.items() if key in known
+    }
     return cls(**kwargs)
+
+
+def _coerce(value: Any, default: Any) -> Any:
+    """Bringt einen gelesenen Wert auf den Typ des Defaults; geht das nicht, gilt
+    der Default. Sonst stünde nach `callsign: null` „None" auf der Karte, und ein
+    Text in einem Zahlenfeld kippte den Programmstart."""
+    if value is None:
+        return default
+    if isinstance(default, bool):  # vor int: bool ist eine Unterklasse davon
+        return value if isinstance(value, bool) else default
+    if isinstance(default, (int, float)):
+        try:
+            number = type(default)(value)
+        except (TypeError, ValueError, OverflowError):
+            return default
+        return number if math.isfinite(number) else default
+    if isinstance(default, str):
+        return default if isinstance(value, (dict, list)) else str(value)
+    if isinstance(default, list):
+        return [str(item) for item in value] if isinstance(value, list) else default
+    return value
 
 
 def _recent_from_dict(data: Any) -> RecentConfig:
@@ -261,8 +286,10 @@ def load(path: str | Path) -> AppConfig:
     geschrieben — und still als Standard gelesen, hätte der nächste Auto-Save
     Rufzeichen und Adresse endgültig gelöscht.
     """
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"{path} ist nicht in UTF-8 gespeichert: {exc}") from exc
     if not text.strip():
         raise ConfigError(f"{path} ist leer")
     try:

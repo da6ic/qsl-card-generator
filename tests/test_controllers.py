@@ -218,7 +218,7 @@ def test_wavelog_run_wraps_foreign_errors(tmp_path, sync_threads):
 def test_print_job_reports_outputs_and_errors(tmp_path, sync_threads):
     calls = []
 
-    def fake_generate(cards, config, front, output, progress_cb=None):
+    def fake_generate(cards, config, front, output, progress_cb=None, warn_cb=None):
         progress_cb(1, 1)
         if output == "boom.pdf":
             raise OSError("Platte voll")

@@ -11,7 +11,7 @@
 # an und richtet Starter, Menüeintrag und Symbole ein. Entwicklungsordner und
 # installierte Fassung sind damit getrennt; ein erneuter Aufruf aktualisiert.
 #
-# Voraussetzung (einmal, mit sudo): python3-tk python3-venv
+# Voraussetzung (einmal, mit sudo): python3-tk python3-venv rsync, Python >= 3.11
 #
 # Daten: Aus der Quelle gestartet liegen config.yaml, Lookup-Cache,
 # wavelog_sent.json usw. im Programmordner (paths.data_dir). Ein Update lässt
@@ -33,7 +33,15 @@ PYTHON="${PYTHON:-python3}"
 
 # Benutzerdaten im Programmordner: nie überschreiben, nie beim Update löschen.
 DATA_FILES=(config.yaml config.yaml.bak lookup_cache.json mostwanted.json
-            wavelog_sent.json cty.dat qslcards.log)
+            wavelog_sent.json cty.dat qslcards.log
+            # umgeschichtete Protokolle, Sicherung einer kaputten Config, Reste
+            'qslcards.log.*' '*.defekt' '*.tmp')
+
+# Gehört $INSTALL_DIR/app diesem Programm? Installieren (rsync --delete) und
+# Entfernen löschen dort — ein vertipptes INSTALL_DIR darf nichts Fremdes treffen.
+is_our_app() {
+    grep -qs '^name = "qslcards"' "$INSTALL_DIR/app/pyproject.toml"
+}
 
 refresh_caches() {
     command -v update-desktop-database >/dev/null 2>&1 &&
@@ -43,15 +51,23 @@ refresh_caches() {
 }
 
 uninstall() {
+    # Zuerst prüfen, dann löschen.
+    if [ -d "$INSTALL_DIR" ] && ! is_our_app; then
+        echo "Fehler: $INSTALL_DIR enthält keine Installation von $APP_NAME —" >&2
+        echo "  es wurde nichts gelöscht. Stimmt INSTALL_DIR?" >&2
+        exit 1
+    fi
     rm -f "$BIN_DIR/$APP_ID" "$DESKTOP_DIR/$APP_ID.desktop"
     for size in "${ICON_SIZES[@]}"; do
         rm -f "$ICON_ROOT/${size}x${size}/apps/$APP_ID.png"
     done
     refresh_caches
     if [ -d "$INSTALL_DIR" ]; then
-        read -r -p "Auch Einstellungen und Cache in $INSTALL_DIR löschen? [j/N] " answer
+        read -r -p "Auch Einstellungen und Cache in $INSTALL_DIR löschen? [j/N] " answer || answer=""
         if [ "${answer,,}" = "j" ]; then
-            rm -rf "$INSTALL_DIR"
+            # Nur das selbst Angelegte; den Ordner selbst nur, wenn er leer ist.
+            rm -rf "$INSTALL_DIR/app" "$INSTALL_DIR/venv"
+            rmdir "$INSTALL_DIR" 2>/dev/null || true
         else
             rm -rf "$INSTALL_DIR/app/qslcards" "$INSTALL_DIR/venv"
             echo "Daten bleiben in $INSTALL_DIR/app."
@@ -61,16 +77,33 @@ uninstall() {
 }
 
 install_app() {
+    command -v rsync >/dev/null 2>&1 || {
+        echo "Fehler: rsync fehlt. Bitte einmal:" >&2
+        echo "  sudo apt install rsync" >&2
+        exit 1
+    }
+    "$PYTHON" -c "import sys; sys.exit(sys.version_info < (3, 11))" || {
+        echo "Fehler: Python 3.11 oder neuer nötig, gefunden: $("$PYTHON" --version 2>&1)." >&2
+        echo "  Anderes Python wählen: PYTHON=python3.12 $0" >&2
+        exit 1
+    }
     "$PYTHON" -c "import tkinter, venv" 2>/dev/null || {
         echo "Fehler: Python ohne tkinter/venv. Bitte einmal:" >&2
         echo "  sudo apt install python3-tk python3-venv" >&2
         exit 1
     }
 
+    if [ -n "$(ls -A "$INSTALL_DIR/app" 2>/dev/null)" ] && ! is_our_app; then
+        echo "Fehler: $INSTALL_DIR/app ist nicht leer und gehört nicht zu $APP_NAME." >&2
+        echo "  Bitte einen anderen INSTALL_DIR wählen." >&2
+        exit 1
+    fi
+
     echo "Kopiere Programm nach $INSTALL_DIR/app"
     mkdir -p "$INSTALL_DIR/app"
     excludes=(--exclude=.git --exclude=.venv --exclude=.venv-build --exclude=__pycache__
               --exclude='*.egg-info' --exclude=build --exclude=dist --exclude=tests
+              --exclude=.ruff_cache --exclude=.mypy_cache --exclude=.pytest_cache
               --exclude=.idea --exclude='*.pdf' --exclude='*.adi' --exclude=beispiel-logs
               --exclude=wavelog_check_bericht.json)
     for f in "${DATA_FILES[@]}"; do excludes+=(--exclude="/$f"); done
@@ -89,6 +122,8 @@ install_app() {
     # Quellordner gestartet liefe sonst dessen Fassung mit dessen config.yaml).
     cat > "$BIN_DIR/$APP_ID" <<EOF
 #!/bin/sh
+# Aus dem Menü gestartet gibt es kein Terminal: Meldungen in die Protokolldatei.
+export QSLCARDS_LOG=1
 exec "$INSTALL_DIR/venv/bin/python" -P -m qslcards "\$@"
 EOF
     chmod 755 "$BIN_DIR/$APP_ID"

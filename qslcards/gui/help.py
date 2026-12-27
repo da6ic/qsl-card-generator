@@ -27,15 +27,17 @@ from tkinter import ttk
 
 from qslcards import paths
 
+from .responsive import fit_to_screen
 from .scrolling import bind_wheel, wheel_step
-from .theme import PAD_INNER, Palette
+from .theme import LISTBOX_PAD, PAD_INNER, Palette
 
 # Dateiname des Handbuchs (der Name steht in `paths`, wie alle anderen auch).
 HANDBOOK_NAME = paths.HANDBOOK_NAME
 
 # Fenstergröße beim Öffnen und Breite der Kapitelliste (Zeichen).
-WINDOW_SIZE = "880x640"
-WINDOW_MIN = (560, 360)
+WINDOW_SIZE = (880, 640)
+WINDOW_MIN = (360, 300)
+SIDEBAR_FROM = 560  # schmaler: Kapitelliste weg, der Text bekommt die Breite
 SIDEBAR_WIDTH = 26
 
 # Schriftgrößen relativ zur Grundschrift (Pixel; siehe theme.FONT_SIZE_BASE).
@@ -276,7 +278,7 @@ class HelpWindow(tk.Toplevel):
         self._syncing = False
 
         self.title("Handbuch — QSL-Karten-Generator")
-        self.geometry(WINDOW_SIZE)
+        self.geometry(fit_to_screen(self, *WINDOW_SIZE))
         self.minsize(*WINDOW_MIN)
         self.transient(parent.winfo_toplevel())
         # Dieselbe Menüleiste wie das Hauptfenster (Tk legt sich dafür einen Klon
@@ -332,6 +334,8 @@ class HelpWindow(tk.Toplevel):
             activestyle="none",
             exportselection=False,
             highlightthickness=1,
+            borderwidth=LISTBOX_PAD,
+            relief="flat",
         )
         self.sidebar.grid(row=0, column=0, sticky="ns", padx=(0, PAD_INNER))
         self.sidebar.bind("<<ListboxSelect>>", self._on_chapter_selected)
@@ -342,9 +346,10 @@ class HelpWindow(tk.Toplevel):
             wrap="word",
             padx=PAD_INNER * 2,
             pady=PAD_INNER,
-            borderwidth=1,
-            relief="solid",
-            highlightthickness=0,
+            # Rahmen = Fokusring; `relief="solid"` wäre unter X11 schwarz.
+            borderwidth=0,
+            relief="flat",
+            highlightthickness=1,
             cursor="arrow",
             state="disabled",
         )
@@ -354,8 +359,15 @@ class HelpWindow(tk.Toplevel):
         self.text.configure(yscrollcommand=self._on_yview)
         bind_wheel(self.text, self._on_text_wheel)
 
+        body.bind("<Configure>", self._on_body_configure)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
+
+    def _on_body_configure(self, event: tk.Event) -> None:
+        if event.width >= SIDEBAR_FROM:
+            self.sidebar.grid()
+        else:
+            self.sidebar.grid_remove()
 
     # ------------------------------------------------------------- Inhalt
     def reload(self) -> None:
@@ -435,6 +447,7 @@ class HelpWindow(tk.Toplevel):
             selectbackground=palette.select_bg,
             selectforeground=palette.text,
             highlightbackground=palette.border,
+            highlightcolor=palette.border,
         )
         self.sidebar.configure(
             background=palette.surface,

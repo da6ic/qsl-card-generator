@@ -22,8 +22,10 @@ from qslcards.lookup import (
 )
 from qslcards.pdf.geometry import PRINT_MARGIN_MAX, SHEET_MODE_A4_4UP, SHEET_MODE_SINGLE
 
+from .filedrop import accept_files
 from .icon_canvas import icon_canvas
-from .theme import GAP_COL, GAP_ROW, PAD_INNER, Palette
+from .responsive import Columns, Flow, wrap_button_text, wrap_label
+from .theme import GAP_COL, GAP_ROW, PAD_INNER, Palette, rule
 
 # Kantenlänge des Icons im „Über"-Dialog (Tk-Punkte).
 ABOUT_ICON_SIZE = 64
@@ -118,8 +120,19 @@ STATUS_LEVELS = {
 
 
 def limit_entry_length(entry: ttk.Entry, max_len: int) -> None:
-    """Begrenzt die Eingabelänge eines Entry per Tastatur-Validierung."""
-    vcmd = (entry.register(lambda proposed: len(proposed) <= max_len), "%P")
+    """Begrenzt die Eingabelänge eines Entry per Tastatur-Validierung. Ein zu
+    langer eingefügter Text wird gekürzt übernommen statt wortlos abgelehnt."""
+
+    def validate(proposed: str, change: str, index: str, action: str) -> bool:
+        if len(proposed) <= max_len:
+            return True
+        room = max_len - (len(proposed) - len(change))
+        if action == "1" and len(change) > 1 and room > 0:
+            # Erst danach: in der Prüfung selbst geändert, schaltete Tk sie ab.
+            entry.after_idle(entry.insert, int(index), change[:room])
+        return False
+
+    vcmd = (entry.register(validate), "%P", "%S", "%i", "%d")
     entry.config(validate="key", validatecommand=vcmd)
 
 
@@ -165,13 +178,17 @@ def limit_entry_integer(entry: ttk.Entry | ttk.Spinbox, max_value: int) -> None:
     entry.config(validate="key", validatecommand=vcmd)
 
 
+DIALOG_WRAP = 420  # Zeilenbreite der Dialogtexte: passt auch zum kleinsten Fenster
+
+
 def _center_over(dialog: tk.Toplevel, root: tk.Misc) -> None:
     """Platziert `dialog` mittig über dem Hauptfenster."""
     dialog.update_idletasks()
     px, py = root.winfo_rootx(), root.winfo_rooty()
     pw, ph = root.winfo_width(), root.winfo_height()
     dw, dh = dialog.winfo_reqwidth(), dialog.winfo_reqheight()
-    dialog.geometry(f"+{px + (pw - dw) // 2}+{py + (ph - dh) // 2}")
+    # Nie über den oberen/linken Bildschirmrand (Dialog größer als das Fenster).
+    dialog.geometry(f"+{max(0, px + (pw - dw) // 2)}+{max(0, py + (ph - dh) // 2)}")
 
 
 def ask_overwrite_manual_remarks(parent: tk.Misc) -> bool:
@@ -196,6 +213,7 @@ def ask_overwrite_manual_remarks(parent: tk.Misc) -> bool:
         ),
         justify="left",
         padding=12,
+        wraplength=DIALOG_WRAP,
     ).grid(row=0, column=0, sticky="w")
 
     def choose(overwrite: bool) -> None:
@@ -276,9 +294,9 @@ def confirm(parent: tk.Misc, title: str, message: str, ok_label: str = "OK") -> 
     dialog.resizable(False, False)
     result = {"ok": False}
 
-    ttk.Label(dialog, text=message, justify="left", padding=PAD_INNER * 2).grid(
-        row=0, column=0, sticky="w"
-    )
+    ttk.Label(
+        dialog, text=message, justify="left", padding=PAD_INNER * 2, wraplength=DIALOG_WRAP
+    ).grid(row=0, column=0, sticky="w")
 
     def choose(ok: bool) -> None:
         result["ok"] = ok
@@ -346,14 +364,20 @@ class FileSection:
         self.path_entry.grid(row=0, column=1, padx=GAP_COL, pady=GAP_ROW, sticky="we")
         self.load_btn = ttk.Button(self.frame, text="Log laden")
         self.load_btn.grid(row=0, column=2, pady=GAP_ROW)
-        ttk.Label(self.frame, textvariable=self.count_var, style="Muted.TLabel").grid(
-            row=1, column=0, columnspan=3, pady=(GAP_ROW, 0), sticky="w"
+        wrap_label(ttk.Label(self.frame, textvariable=self.count_var, style="Muted.TLabel")).grid(
+            row=1, column=0, columnspan=3, pady=(GAP_ROW, 0), sticky="we"
         )
         self.frame.columnconfigure(1, weight=1)
 
     def set_missing(self, missing: bool) -> None:
         """Markiert das fehlende Logbuch (roter Rahmen ums Pfadfeld)."""
         self.path_entry.configure(style="Invalid.TEntry" if missing else "TEntry")
+
+
+# Häkchen für den Schlüsselbund. Der Text ohne Schlüsselbund darf nicht länger
+# sein als der normale, sonst passt er im kleinsten Fenster nicht.
+KEYRING_LABEL = "Im Schlüsselbund merken"
+KEYRING_MISSING = "Kein Schlüsselbund"
 
 
 class ImageSection:
@@ -369,6 +393,7 @@ class ImageSection:
     def __init__(self, parent: tk.Misc) -> None:
         self.frame = required_section(parent, "Frontbild")
         self.path_var = tk.StringVar()
+        self.empty_text = "keine Vorschau"
 
         self.choose_btn = ttk.Button(self.frame, text="Bild wählen…")
         self.choose_btn.grid(row=0, column=0, pady=GAP_ROW, sticky="w")
@@ -379,11 +404,17 @@ class ImageSection:
         # Vorschaufeld füllt den restlichen Platz; das Thumbnail (feste Größe,
         # PhotoImage in app.py gesetzt/gehalten) wird darin zentriert.
         self.thumb_label = ttk.Label(
-            self.frame, text="keine Vorschau", anchor="center", style="Thumb.TLabel"
+            self.frame, text=self.empty_text, anchor="center", style="Thumb.TLabel"
         )
         self.thumb_label.grid(row=1, column=0, columnspan=2, pady=(GAP_ROW, 0), sticky="nsew")
         self.frame.columnconfigure(1, weight=1)
         self.frame.rowconfigure(1, weight=1)
+
+    def enable_drop(self, on_drop: Callable[[list[str]], None]) -> None:
+        """Bilddateien dürfen auf den ganzen Abschnitt gezogen werden."""
+        if accept_files(self.frame, on_drop):
+            self.empty_text = "Bild hierher ziehen"
+            self.thumb_label.configure(text=self.empty_text)
 
     def set_missing(self, missing: bool) -> None:
         """Markiert das fehlende Frontbild (roter Rahmen) bzw. hebt sie auf."""
@@ -498,7 +529,7 @@ class SenderSection:
 
     def _add_separator(self, row: int, caption: str) -> int:
         """Trennlinie mit Beschriftung; gliedert den langen Absender-Block."""
-        ttk.Separator(self.frame, orient="horizontal").grid(
+        rule(self.frame).grid(
             row=row, column=0, columnspan=2, sticky="we", pady=(PAD_INNER, GAP_ROW)
         )
         ttk.Label(self.frame, text=caption, style="Muted.TLabel").grid(
@@ -674,7 +705,7 @@ class LookupSection:
 
         self.remember = tk.BooleanVar(value=False)
         self.remember_check = ttk.Checkbutton(
-            self.frame, text="Im Schlüsselbund merken", variable=self.remember
+            self.frame, text=KEYRING_LABEL, variable=self.remember
         )
         self.remember_check.grid(row=4, column=1, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="w")
         self.session_hint = ttk.Label(
@@ -682,14 +713,15 @@ class LookupSection:
             text=LOOKUP_SESSION_HINT,
             style="Muted.TLabel",
         )
-        self.session_hint.grid(row=5, column=0, columnspan=2, pady=(GAP_ROW, 0), sticky="w")
+        wrap_label(self.session_hint)
+        self.session_hint.grid(row=5, column=0, columnspan=2, pady=(GAP_ROW, 0), sticky="we")
+        self.frame.columnconfigure(1, weight=1)
         self.remember.trace_add("write", lambda *_a: self._update_hint())
 
     def _update_hint(self) -> None:
         self.session_hint.configure(
             text=LOOKUP_REMEMBER_HINT if self.remember.get() else LOOKUP_SESSION_HINT
         )
-        self.frame.columnconfigure(1, weight=1)
 
     def mark_auth_failed(self, providers: Iterable[str]) -> None:
         """Markiert die Felder genau dieser Anbieter rot, alle anderen nicht mehr."""
@@ -720,7 +752,7 @@ class MostWantedSection:
     gedruckt wird nur, was unter den ersten N Rängen liegt. „Automatisch" misst
     jedes QSO an der Liste seines Modes (CW/Phone/Digital).
 
-    Die Statusanzeige rechts ist **kein** Erklärtext, sondern zeigt den Stand
+    Die Statusanzeige ist **kein** Erklärtext, sondern zeigt den Stand
     der Liste (Jahrgang, Abrufdatum, Fehler) — ohne sie wäre nicht zu sehen,
     warum bei einem Netzfehler keine Karte mehr auf „Ja" steht.
     """
@@ -732,47 +764,44 @@ class MostWantedSection:
         self.category = tk.StringVar(value=mostwanted.CATEGORY_LABELS[mostwanted.DEFAULT_CATEGORY])
         self.status_var = tk.StringVar(value="")
 
-        # Eine Zeile über die volle Fensterbreite (wie Abschnitt 8): Schalter,
-        # Top, Kategorie — die Statuszeile rechtsbündig am Ende, wie der Zähler
-        # der Bemerkungen.
-        group_gap = (PAD_INNER * 3, 0)
+        # Schalter, Top und Kategorie nebeneinander, soweit die Breite reicht (im
+        # Assistenten steht das Frontbild daneben); der Rest rutscht darunter.
+        controls = ttk.Frame(self.frame)
+        controls.grid(row=0, column=0, pady=GAP_ROW, sticky="we")
         self.enabled_check = ttk.Checkbutton(
-            self.frame, text="Nur Most Wanted drucken", variable=self.enabled
+            controls, text="Nur Most Wanted drucken", variable=self.enabled
         )
-        self.enabled_check.grid(row=0, column=0, pady=GAP_ROW, sticky="w")
-
-        ttk.Label(self.frame, text="Top").grid(
-            row=0, column=1, padx=group_gap, pady=GAP_ROW, sticky="w"
-        )
+        top_row = ttk.Frame(controls)
+        ttk.Label(top_row, text="Top").pack(side="left")
         self.top_spin = ttk.Spinbox(
-            self.frame,
+            top_row,
             textvariable=self.top,
             from_=mostwanted.TOP_MIN,
             to=mostwanted.TOP_MAX,
             increment=1,
             width=6,
         )
-        self.top_spin.grid(row=0, column=2, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="w")
+        self.top_spin.pack(side="left", padx=(GAP_COL, 0))
         limit_entry_integer(self.top_spin, mostwanted.TOP_MAX)
 
-        ttk.Label(self.frame, text="Kategorie").grid(
-            row=0, column=3, padx=group_gap, pady=GAP_ROW, sticky="w"
-        )
+        category_row = ttk.Frame(controls)
+        ttk.Label(category_row, text="Kategorie").pack(side="left")
         self.category_combo = ttk.Combobox(
-            self.frame,
+            category_row,
             textvariable=self.category,
             values=list(MOSTWANTED_LABEL_TO_CODE),
             state="readonly",
             width=22,
         )
-        self.category_combo.grid(row=0, column=4, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="w")
+        self.category_combo.pack(side="left", padx=(GAP_COL, 0))
+        self.flow = Flow(controls, [self.enabled_check, top_row, category_row], gap=PAD_INNER * 3)
 
         self.status_label = ttk.Label(
             self.frame, textvariable=self.status_var, style="Muted.TLabel"
         )
-        # Im Assistenten ist die Spalte schmaler: Status in eine eigene Zeile.
-        self.status_label.grid(row=1, column=0, columnspan=6, pady=(0, GAP_ROW), sticky="w")
-        self.frame.columnconfigure(5, weight=1)
+        wrap_label(self.status_label)
+        self.status_label.grid(row=1, column=0, pady=(0, GAP_ROW), sticky="we")
+        self.frame.columnconfigure(0, weight=1)
 
     # -- Zustand (für app.py: gather/apply) -------------------------------
     def category_code(self) -> str:
@@ -882,7 +911,6 @@ class PrintModeSection:
         # Widgets sonst auf die übersprungenen Zeilen, wodurch die Radiobuttons
         # beim Ein-/Ausblenden auseinandergezogen würden.
         self.modes_frame = ttk.Frame(self.frame)
-        self.modes_frame.grid(row=0, column=0, sticky="nw")
 
         self.radio_duplex = ttk.Radiobutton(
             self.modes_frame,
@@ -903,9 +931,7 @@ class PrintModeSection:
         # abgesetzt (sonst läse sich die Checkbox wie eine dritte Modus-Option).
         # Die Variable trägt direkt den Config-Wert (on/off-value), damit app.py
         # nichts umrechnen muss.
-        ttk.Separator(self.modes_frame, orient="horizontal").grid(
-            row=2, column=0, pady=(PAD_INNER, GAP_ROW), sticky="we"
-        )
+        rule(self.modes_frame).grid(row=2, column=0, pady=(PAD_INNER, GAP_ROW), sticky="we")
         self.sheet_mode = tk.StringVar(value=SHEET_MODE_SINGLE)
         self.sheet_check = ttk.Checkbutton(
             self.modes_frame,
@@ -930,7 +956,15 @@ class PrintModeSection:
         # Ausgeschaltet werden die Werte ignoriert (aber nicht vergessen) ->
         # Ausgabe wie ohne Druckrand.
         self.advanced_frame = ttk.Frame(self.frame)
-        self.advanced_frame.grid(row=0, column=1, padx=(PAD_INNER * 3, 0), sticky="nw")
+        self.columns = Columns(
+            self.frame,
+            self.modes_frame,
+            self.advanced_frame,
+            gap=PAD_INNER * 3,
+            padding=PAD_INNER * 2,
+            weights=(0, 1),
+            sticky="nw",
+        )
 
         self.advanced = tk.BooleanVar(value=False)
         self.advanced_check = ttk.Checkbutton(
@@ -997,7 +1031,8 @@ DEFAULT_OUTPUT_NAME = "qsl_karten.pdf"
 
 
 class OutputSection:
-    """11. Ausgabe. Der Status steht in der Fußzeile (`StatusBar`).
+    """11. Ausgabe. Der Status steht in der Fußzeile (`StatusBar`), „PDF
+    erzeugen" unten rechts in der Navigationsleiste (`Wizard.finish_btn`).
 
     Der **Adress-/Label-Export** steht hier (über der Zielwahl) und nicht mehr
     bei den Lookups: die CSV entsteht erst beim Erzeugen und landet neben der
@@ -1018,18 +1053,16 @@ class OutputSection:
             text="Adress-/Label-Export erzeugen",
             variable=self.address_export,
         )
-        self.address_export_check.grid(row=0, column=0, columnspan=3, pady=GAP_ROW, sticky="w")
+        self.address_export_check.grid(row=0, column=0, columnspan=2, pady=GAP_ROW, sticky="w")
 
         self.browse_btn = ttk.Button(self.frame, text="Ziel…")
         self.browse_btn.grid(row=1, column=0, pady=GAP_ROW, sticky="w")
         ttk.Entry(self.frame, textvariable=self.output_var, width=40).grid(
-            row=1, column=1, padx=GAP_COL, pady=GAP_ROW, sticky="we"
+            row=1, column=1, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="we"
         )
-        self.generate_btn = ttk.Button(self.frame, text="PDF erzeugen", style="Accent.TButton")
-        self.generate_btn.grid(row=1, column=2, pady=GAP_ROW)
 
         self.progress = ttk.Progressbar(self.frame, mode="determinate")
-        self.progress.grid(row=2, column=0, columnspan=3, pady=(GAP_ROW, 0), sticky="we")
+        self.progress.grid(row=2, column=0, columnspan=2, pady=(GAP_ROW, 0), sticky="we")
         self.frame.columnconfigure(1, weight=1)
 
 
@@ -1042,18 +1075,28 @@ class StatusBar:
 
     def __init__(self, parent: tk.Misc) -> None:
         self.frame = ttk.Frame(parent, style="Status.TFrame", padding=(PAD_INNER, 4))
+        self.level = "info"
         self.status_var = tk.StringVar(value="Bereit")
         self.info_var = tk.StringVar(value="")
 
         self.dot = ttk.Label(self.frame, text="●", style="Status.TLabel")
         self.dot.pack(side="left", padx=(0, GAP_COL))
-        ttk.Label(self.frame, textvariable=self.status_var, style="StatusAccent.TLabel").pack(
-            side="left"
+        # Kurzinfo zuerst packen, dann bekommt die Meldung den Rest der Breite.
+        # Lange Texte (Pfade, Fehler) laufen in weitere Zeilen statt aus dem Fenster.
+        info = ttk.Label(
+            self.frame, textvariable=self.info_var, style="Status.TLabel", justify="right"
         )
-        ttk.Label(self.frame, textvariable=self.info_var, style="Status.TLabel").pack(side="right")
+        info.pack(side="right", padx=(GAP_COL * 2, 0))
+        self.frame.bind(
+            "<Configure>", lambda e: info.configure(wraplength=e.width * 2 // 5), add="+"
+        )
+        wrap_label(
+            ttk.Label(self.frame, textvariable=self.status_var, style="StatusAccent.TLabel")
+        ).pack(side="left", fill="x", expand=True)
 
     def set(self, text: str, level: str = "info") -> None:
         """Setzt Meldung + Farbe des Punktes (`info`/`busy`/`ok`/`error`)."""
+        self.level = level
         symbol, style = STATUS_LEVELS.get(level, STATUS_LEVELS["info"])
         self.status_var.set(text)
         self.dot.configure(text=symbol, style=style)
@@ -1114,8 +1157,7 @@ class SourceSection:
             variable=self.kind,
             style="Source.TRadiobutton",
         )
-        self.radio_file.pack(side="left", padx=(0, GAP_COL * 4))
-        self.radio_wavelog.pack(side="left")
+        self.flow = Flow(self.frame, [self.radio_file, self.radio_wavelog], gap=GAP_COL * 4)
 
 
 WAVELOG_KEY_HINT = (
@@ -1153,12 +1195,10 @@ class WavelogSection:
         self.key_entry.grid(
             row=1, column=1, columnspan=2, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="we"
         )
-        self.remember_check = ttk.Checkbutton(
-            f, text="Im Schlüsselbund merken", variable=self.remember_key
-        )
+        self.remember_check = ttk.Checkbutton(f, text=KEYRING_LABEL, variable=self.remember_key)
         self.remember_check.grid(row=1, column=3, padx=(GAP_COL, 0), sticky="w")
-        ttk.Label(f, text=WAVELOG_KEY_HINT, style="Muted.TLabel", wraplength=560).grid(
-            row=2, column=1, columnspan=3, padx=(GAP_COL, 0), pady=(0, GAP_ROW), sticky="w"
+        wrap_label(ttk.Label(f, text=WAVELOG_KEY_HINT, style="Muted.TLabel")).grid(
+            row=2, column=1, columnspan=3, padx=(GAP_COL, 0), pady=(0, GAP_ROW), sticky="we"
         )
 
         self.load_stations_btn = ttk.Button(f, text="Stationen laden")
@@ -1176,33 +1216,39 @@ class WavelogSection:
 
         ttk.Label(f, text="Zeitraum").grid(row=5, column=0, pady=GAP_ROW, sticky="w")
         span = ttk.Frame(f)
-        span.grid(row=5, column=1, columnspan=3, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="w")
-        ttk.Label(span, text="von").pack(side="left")
-        self.since_entry = ttk.Entry(span, textvariable=self.since, width=11)
-        self.since_entry.pack(side="left", padx=GAP_COL)
-        ttk.Label(span, text="bis").pack(side="left")
-        self.until_entry = ttk.Entry(span, textvariable=self.until, width=11)
-        self.until_entry.pack(side="left", padx=GAP_COL)
-        ttk.Label(span, text="JJJJ-MM-TT, leer = alles", style="Muted.TLabel").pack(side="left")
+        span.grid(row=5, column=1, columnspan=3, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="we")
+        since, until = ttk.Frame(span), ttk.Frame(span)
+        ttk.Label(since, text="von").pack(side="left")
+        self.since_entry = ttk.Entry(since, textvariable=self.since, width=11)
+        self.since_entry.pack(side="left", padx=(GAP_COL, 0))
+        ttk.Label(until, text="bis").pack(side="left")
+        self.until_entry = ttk.Entry(until, textvariable=self.until, width=11)
+        self.until_entry.pack(side="left", padx=(GAP_COL, 0))
+        date_hint = ttk.Label(span, text="JJJJ-MM-TT, leer = alles", style="Muted.TLabel")
+        self.span_flow = Flow(span, [since, until, date_hint])
 
-        ttk.Label(
-            f,
-            text="QSOs, für die schon eine Papier-QSL gesendet wurde, werden immer ausgelassen.",
-            style="Muted.TLabel",
-        ).grid(row=6, column=1, columnspan=3, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="w")
+        wrap_label(
+            ttk.Label(
+                f,
+                text="QSOs, für die schon eine Papier-QSL gesendet wurde, werden immer "
+                "ausgelassen.",
+                style="Muted.TLabel",
+            )
+        ).grid(row=6, column=1, columnspan=3, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="we")
 
         self.load_qsos_btn = ttk.Button(f, text="QSOs laden", state="disabled")
         self.load_qsos_btn.grid(row=7, column=1, padx=(GAP_COL, 0), pady=GAP_ROW * 2, sticky="w")
-        ttk.Label(f, textvariable=self.count_var, style="Muted.TLabel").grid(
-            row=7, column=2, columnspan=2, padx=GAP_COL, sticky="w"
+        wrap_label(ttk.Label(f, textvariable=self.count_var, style="Muted.TLabel")).grid(
+            row=7, column=2, columnspan=2, padx=GAP_COL, sticky="we"
         )
         # Gut sichtbare Warnung (Bewertung 1.3): z. B. wenn die Instanz den
         # Versandstatus nicht mitliefert. Leer = unsichtbar (kein Platzhalter).
         self.warning_var = tk.StringVar(value="")
-        self.warning_label = ttk.Label(
-            f, textvariable=self.warning_var, style="Warning.TLabel", wraplength=640
+        self.warning_label = wrap_label(
+            ttk.Label(f, textvariable=self.warning_var, style="Warning.TLabel")
         )
-        self.warning_label.grid(row=8, column=0, columnspan=4, pady=(GAP_ROW, 0), sticky="w")
+        self.warning_label.grid(row=8, column=0, columnspan=4, pady=(GAP_ROW, 0), sticky="we")
+        self.warning_label.grid_remove()
         f.columnconfigure(2, weight=1)
 
     def mark_dates(self, *, since_bad: bool, until_bad: bool) -> None:
@@ -1212,6 +1258,10 @@ class WavelogSection:
 
     def set_warning(self, text: str, *, error: bool = False) -> None:
         self.warning_var.set(text)
+        if text:
+            self.warning_label.grid()
+        else:
+            self.warning_label.grid_remove()
         self.warning_label.configure(style="Danger.TLabel" if error else "Warning.TLabel")
 
     def set_stations(self, stations, selected_id: int = 0) -> None:
@@ -1244,17 +1294,19 @@ class WavelogMarkSection:
             variable=self.mark_sent,
         )
         self.mark_check.grid(row=0, column=0, columnspan=2, pady=GAP_ROW, sticky="w")
+        wrap_button_text(self.mark_check, self.frame, PAD_INNER * 2)
         self.mark_now_btn = ttk.Button(self.frame, text="Jetzt markieren", state="disabled")
         self.mark_now_btn.grid(row=1, column=0, pady=GAP_ROW, sticky="w")
         self.status_var = tk.StringVar(value="")
-        ttk.Label(self.frame, textvariable=self.status_var, style="Muted.TLabel").grid(
-            row=1, column=1, padx=GAP_COL, sticky="w"
+        wrap_label(ttk.Label(self.frame, textvariable=self.status_var, style="Muted.TLabel")).grid(
+            row=1, column=1, padx=GAP_COL, sticky="we"
         )
         self.frame.columnconfigure(1, weight=1)
         # Zusammenfassung nach dem Markieren (Bewertung 2.5): markiert/Fehler,
         # die Fehler als markierbarer Text zum Kopieren. Leer = ausgeblendet.
         self.summary = tk.Text(
             self.frame,
+            width=1,  # Breite gibt allein der Rahmen vor
             height=5,
             wrap="word",
             relief="flat",

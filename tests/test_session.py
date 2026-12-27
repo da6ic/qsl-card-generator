@@ -59,3 +59,11 @@ def test_marks_for_cards_rules():
     ]
     marks = marks_for_cards(cards, ["B", "D", "Q", "L"])
     assert [(m.qso_id, m.via) for m in marks] == [("1", "B"), ("2", "M"), ("3", "D")]
+
+
+def test_skipped_note_names_the_reason():
+    ignored = _qso("C")
+    ignored.raw["qsl_sent"] = "I"
+    assert SessionState().skipped_note() == ""
+    state = SessionState(sent_qsos=[_qso("A", sent=True), ignored])
+    assert state.skipped_note() == " (1 schon gesendet, 1 auf „ignorieren“, ausgelassen)"

@@ -11,6 +11,7 @@ Belegung je Plattform (die Konventionen unterscheiden sich):
 |----------------------|---------------|--------------------|
 | Wort links löschen   | ⌥⌫            | Strg+Rücktaste     |
 | Wort rechts löschen  | ⌥⌦            | Strg+Entf          |
+| alles auswählen      | ⌘A (von Tk)   | Strg+A             |
 | bis Zeilenanfang     | ⌘⌫            | Strg+U             |
 | bis Zeilenende       | ⌘⌦ / Ctrl+K   | Strg+K (von Tk)    |
 
@@ -127,6 +128,12 @@ def install_entry_shortcuts(widget: tk.Misc) -> list[str]:
 
     Gibt die gebundenen Tastenfolgen zurück (für Tests/Diagnose).
     """
+    if widget.tk.call("tk", "windowingsystem") == "x11":
+        # Tk belegt Strg+A unter X11 mit „Zeilenanfang" (Emacs). Erwartet — und im
+        # Menü „Bearbeiten" so angeschrieben — ist „Alles auswählen".
+        for key in ("<Control-a>", "<Control-Lock-A>"):
+            widget.event_delete("<<LineStart>>", key)
+            widget.event_add("<<SelectAll>>", key)
     for sequence, action in entry_shortcuts():
         widget.bind_class(ENTRY_CLASS, sequence, action)
     return [sequence for sequence, _ in entry_shortcuts()]

@@ -15,7 +15,17 @@ from qslcards.controllers.session import marks_for_cards
 from qslcards.controllers.wavelog_flow import missing_status_warning
 from qslcards.wavelog import secret as wavelog_secret
 from qslcards.wavelog import sent_store
-from qslcards.wavelog.client import insecure_url_warning, validate_date
+from qslcards.wavelog.client import MARK_INTERVAL_S, insecure_url_warning, validate_date
+
+
+def mark_duration_note(count: int) -> str:
+    """Hinweis zur Dauer: mit Abstand zwischen den Aufrufen (Rate-Limit) dauern
+    viele QSOs Minuten — sonst schließt jemand das Programm vorher."""
+    seconds = count * MARK_INTERVAL_S
+    if seconds < 10:
+        return ""
+    duration = f"{round(seconds / 60)} min" if seconds >= 90 else f"{round(seconds)} s"
+    return f"\n\nDas dauert mindestens {duration}; das Programm so lange offen lassen."
 
 
 class WavelogMixin:
@@ -24,8 +34,10 @@ class WavelogMixin:
         """Client für Adresse + Key; derselbe, solange sich beides nicht ändert."""
         return self._wavelog.client(self.wavelog_section.url.get(), self.wavelog_section.key.get())
 
-    def _wavelog_api(self) -> str:
-        return self._wavelog.api_url(self.wavelog_section.url.get())
+    def _wavelog_source_url(self) -> str:
+        """Die Adresse, von der die geladenen QSOs stammen (das Feld kann sich
+        seitdem geändert haben)."""
+        return self._wavelog.loaded_url or self.wavelog_section.url.get()
 
     def _restore_wavelog_key(self) -> None:
         """Beim Start: einen gemerkten API-Key aus dem Schlüsselbund holen."""
@@ -129,23 +141,23 @@ class WavelogMixin:
         def progress(done: int, total: int) -> None:
             self.after(0, self.status.set, f"Lade QSOs aus Wavelog… {done}/{total}", "busy")
 
+        url = self.wavelog_section.url.get()
         self._run_wavelog(
             lambda client: client.qsos(station.id, since=since, until=until, progress_cb=progress),
-            lambda qsos, error: self._wavelog_qsos_done(station, qsos, error),
+            lambda qsos, error: self._wavelog_qsos_done(station, qsos, error, url),
         )
 
-    def _wavelog_qsos_done(self, station, qsos, error) -> None:
+    def _wavelog_qsos_done(self, station, qsos, error, url: str | None = None) -> None:
         self._set_wavelog_busy(False)
         if error is not None:
             self._show_wavelog_error(error)
             return
         # Schon gesendete Karten nie wieder drucken (Regeln in `prepare_load`).
-        plan = self._wavelog.prepare_load(qsos, self.wavelog_section.url.get())
+        plan = self._wavelog.prepare_load(qsos, url or self.wavelog_section.url.get())
         self.session.load(qsos, "wavelog", plan.is_sent)
-        skipped = len(self.sent_qsos)
         self._pending_marks = plan.pending
         self._prefill_sender_from_station(station)
-        note = f" ({skipped} schon gesendet, ausgelassen)" if skipped else ""
+        note = self.session.skipped_note()
         self.wavelog_section.count_var.set(f"{len(self.qsos)} QSOs geladen{note}")
         self.status.set_info(f"{len(self.qsos)} QSOs · Wavelog {station.callsign}")
         warnings = list(plan.warnings)
@@ -159,7 +171,9 @@ class WavelogMixin:
         self.wizard.show_hint("")
         self.wizard.refresh()
         self.lookups = {}
+        self._forget_manual_edits()
         self._update_show_sent()
+        self.wizard.refresh_problem()
         self._update_mark_state()
         self._start_lookups(self._lookup_calls_needed())
 
@@ -186,7 +200,7 @@ class WavelogMixin:
         if self.qsos_source != "wavelog":
             return
         try:
-            self._wavelog.save_pending(self.wavelog_section.url.get(), self._pending_marks)
+            self._wavelog.save_pending(self._wavelog_source_url(), self._pending_marks)
         except (OSError, sent_store.SentStoreError) as exc:
             self.status.set(f"Offene Markierungen nicht gesichert: {exc}", "error")
 
@@ -213,7 +227,8 @@ class WavelogMixin:
             self,
             "In Wavelog markieren",
             f"{len(self._pending_marks)} QSO(s) in Wavelog als „Papier-QSL gesendet“ "
-            "markieren?\n\nNur bestätigen, wenn die Karten wirklich verschickt werden.",
+            "markieren?\n\nNur bestätigen, wenn die Karten wirklich verschickt werden."
+            f"{mark_duration_note(len(self._pending_marks))}",
             ok_label="Markieren",
         ):
             self._wavelog_mark_pending()
@@ -221,6 +236,14 @@ class WavelogMixin:
     def _wavelog_mark_pending(self) -> None:
         marks = list(self._pending_marks)
         if not marks:
+            return
+        if not self._wavelog.same_instance(self.wavelog_section.url.get()):
+            text = (
+                "Nicht markiert: Die Wavelog-Adresse wurde seit dem Laden geändert. "
+                "Bitte die QSOs in Schritt 1 neu laden."
+            )
+            self.status.set(text, "error")
+            self.wizard.show_problem(text)
             return
         today = datetime.now().strftime("%Y-%m-%d")
         self.status.set(f"Markiere {len(marks)} QSO(s) in Wavelog…", "busy")
@@ -244,7 +267,7 @@ class WavelogMixin:
             # Merken (Sicherheitsnetz für den nächsten Abruf) und aus der
             # aktuellen Sitzung nehmen: gesendete Karten werden nie neu gedruckt.
             try:
-                self._wavelog.record_marked(self.wavelog_section.url.get(), done_ids)
+                self._wavelog.record_marked(self._wavelog_source_url(), done_ids)
             except (OSError, sent_store.SentStoreError) as exc:
                 self.status.set(f"Liste der gesendeten QSOs nicht speicherbar: {exc}", "error")
                 self._messagebox.showwarning(

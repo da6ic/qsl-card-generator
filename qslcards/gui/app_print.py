@@ -50,7 +50,7 @@ class PrintMixin:
 
     def _update_generate_state(self) -> None:
         busy = self._lookup_running or self._mostwanted_running or self._generating
-        self.output_section.generate_btn.config(state="disabled" if busy else "normal")
+        self.wizard.finish_btn.config(state="disabled" if busy else "normal")
         self.menubar.set_generate_enabled(not busy)
 
     def _check_required(self) -> tuple[list[str], int]:
@@ -148,6 +148,9 @@ class PrintMixin:
             self.status.set(f"Fertig: {joined}", "ok")
             logger.info("PDF nicht automatisch geöffnet: %s", exc)
             self._messagebox.showinfo("Fertig", done_message(outputs))
+        for warning in self._print_job.warnings:
+            self.status.set(warning.replace("\n", " "), "error")
+            self._messagebox.showwarning("Adressliste fehlt", warning, parent=self)
         self._after_generate_wavelog()
 
     def _browse_output(self) -> None:

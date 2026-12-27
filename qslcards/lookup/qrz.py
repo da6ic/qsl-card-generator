@@ -54,6 +54,9 @@ class QRZClient:
         self._session_key: str | None = None
         # Anmeldung vom Server abgelehnt -> Client für diesen Lauf unbrauchbar.
         self.auth_failed = False
+        # Letzte Abfrage ohne verwertbare Antwort (Netz, HTTP, unlesbar): das
+        # Ergebnis heißt dann nicht „gibt es nicht" und darf nicht in den Cache.
+        self.last_failed = False
 
     # -- öffentliches Interface -------------------------------------------
 
@@ -61,9 +64,11 @@ class QRZClient:
         call = (call or "").strip().upper()
         if not call or not self._user or not self._password:
             return None
+        self.last_failed = False
         try:
             return self._lookup(call, allow_reauth=True)
         except Exception as exc:  # nie fatal
+            self.last_failed = True
             # Die URL in der Meldung trägt `password=…` (siehe qslcards.redact).
             logger.warning(
                 "QRZ-Lookup für %s fehlgeschlagen: %s",
@@ -89,7 +94,8 @@ class QRZClient:
                 logger.info("QRZ-Session abgelaufen, melde neu an.")
                 self._session_key = None
                 return self._lookup(call, allow_reauth=False)
-            # „Not found" u. Ä. sind reguläre Nicht-Treffer, kein Fehler.
+            # „Not found" ist ein regulärer Nicht-Treffer, kein Fehler.
+            self.last_failed = "not found" not in error.lower()
             logger.info("QRZ meldet für %s: %s", call, error)
             return None
 

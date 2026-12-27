@@ -184,13 +184,14 @@ def test_generate_entry_can_be_disabled(bar):
 
 
 def test_accelerators_match_platform():
-    """macOS zeigt ⌘-Kürzel (Command-…), sonst Ctrl+…; Bindings passend dazu."""
+    """macOS zeigt ⌘-Kürzel (Command-…), sonst Strg+…; Bindings passend dazu."""
     if menumod.IS_MAC:
         assert menumod.accelerator("o") == "Command-O"
         assert menumod.binding("o") == "<Command-o>"
         assert menumod.binding("r", shift=True) == "<Command-Shift-R>"
     else:
-        assert menumod.accelerator("o") == "Ctrl+O"
+        assert menumod.accelerator("o") == "Strg+O"
+        assert menumod.accelerator("r", shift=True) == "Strg+Umschalt+R"
         assert menumod.binding("o") == "<Control-o>"
         assert menumod.binding("r", shift=True) == "<Control-Shift-R>"
 

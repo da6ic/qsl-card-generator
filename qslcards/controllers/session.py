@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from qslcards.cards.builder import effective_via
 from qslcards.cards.models import Card
+from qslcards.logbook import qsl_ignored
 from qslcards.logbook.models import QSO
 from qslcards.lookup import LookupResult
 from qslcards.wavelog import PaperQslMark
@@ -21,7 +22,8 @@ from qslcards.wavelog import PaperQslMark
 class SessionState:
     # Offene QSOs (bekommen eine Karte).
     qsos: list[QSO] = field(default_factory=list)
-    # Schon gesendete (nur für einen bewussten Nachdruck einblendbar).
+    # Schon gesendete und im Log auf „ignorieren“ gesetzte (`QSL_SENT` = Y/I),
+    # nur für einen bewussten Nachdruck einblendbar.
     sent_qsos: list[QSO] = field(default_factory=list)
     # Woher die QSOs stammen: "file" | "wavelog" | None.
     source: str | None = None
@@ -52,6 +54,17 @@ class SessionState:
             if (q.call or "").strip().upper() not in self.lookups
         ]
 
+    def skipped_note(self) -> str:
+        """Zusatz zu „N QSOs geladen": was ausgelassen wurde und warum."""
+        ignored = sum(1 for q in self.sent_qsos if qsl_ignored(q))
+        sent = len(self.sent_qsos) - ignored
+        parts = []
+        if sent:
+            parts.append(f"{sent} schon gesendet")
+        if ignored:
+            parts.append(f"{ignored} auf „ignorieren“")
+        return f" ({', '.join(parts)}, ausgelassen)" if parts else ""
+
     # ------------------------------------------------------------ Markieren
     def mark_sent(self, qso_ids: Iterable[str]) -> None:
         """In Wavelog markierte QSOs von „offen" nach „gesendet" verschieben."""
@@ -72,7 +85,8 @@ def split_already_sent(
     qsos: Iterable[QSO], is_sent: Callable[[QSO], bool]
 ) -> tuple[list[QSO], list[QSO]]:
     """(offen, schon gesendet) — Reihenfolge bleibt erhalten."""
-    open_, sent = [], []
+    open_: list[QSO] = []
+    sent: list[QSO] = []
     for qso in qsos:
         (sent if is_sent(qso) else open_).append(qso)
     return open_, sent

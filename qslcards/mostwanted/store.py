@@ -31,6 +31,8 @@ from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from qslcards.fileio import atomic_write_text
+
 from .gdxf import fetch_html, parse_html
 from .models import MostWantedList, RankedEntity
 
@@ -94,7 +96,7 @@ def save(ranking: MostWantedList, path: str | Path) -> None:
     file = Path(path)
     try:
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        atomic_write_text(file, json.dumps(data, ensure_ascii=False, indent=1))
     except OSError as exc:
         logger.warning("Most-Wanted-Liste nicht gespeichert (%s): %s", file, exc)
 

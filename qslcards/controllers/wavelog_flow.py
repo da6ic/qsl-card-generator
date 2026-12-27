@@ -17,9 +17,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from qslcards import wavelog
+from qslcards.logbook import skips_paper_qsl
 from qslcards.logbook.models import QSO
 from qslcards.wavelog import PaperQslMark, sent_store
-from qslcards.wavelog.client import paper_qsl_already_sent, reports_qsl_sent
+from qslcards.wavelog.client import reports_qsl_sent
 
 from .background import Schedule, run_in_background
 
@@ -58,6 +59,8 @@ class WavelogFlow:
         self._client: tuple[tuple[str, str], wavelog.WavelogClient] | None = None
         self.stations: list[wavelog.WavelogStation] = []
         self.busy = False
+        # Adresse, von der die geladenen QSOs stammen. Nur dort gelten ihre IDs.
+        self.loaded_url: str | None = None
         # `wavelog_sent.json` beim letzten Laden unlesbar -> nichts hineinschreiben.
         self.store_broken = False
 
@@ -110,6 +113,7 @@ class WavelogFlow:
         """Schon gesendet ist, was Wavelog als gesendet meldet **oder** was
         dieses Programm selbst dort markiert hat (falls die Instanz den Status
         beim Abruf nicht mitliefert)."""
+        self.loaded_url = url
         api = self.api_url(url)
         warnings: list[str] = []
         broken = False
@@ -127,7 +131,7 @@ class WavelogFlow:
         self.store_broken = broken
 
         def is_sent(q: QSO) -> bool:
-            return paper_qsl_already_sent(q) or q.raw.get("wavelog_id") in marked
+            return skips_paper_qsl(q) or q.raw.get("wavelog_id") in marked
 
         return LoadPlan(
             is_sent=is_sent,
@@ -139,6 +143,11 @@ class WavelogFlow:
         )
 
     # ------------------------------------------------------------ Markieren
+    def same_instance(self, url: str) -> bool:
+        """Gehören die geladenen QSOs zu dieser Adresse? Sonst träfe das Markieren
+        dieselben ID-Nummern in einem fremden Logbuch."""
+        return self.loaded_url is None or self.api_url(self.loaded_url) == self.api_url(url)
+
     def save_pending(self, url: str, marks: Iterable[PaperQslMark]) -> None:
         """Offene Markierungen sichern (überlebt Neustart). Wirft `OSError`/
         `SentStoreError`; bei kaputter Liste wird nichts geschrieben."""

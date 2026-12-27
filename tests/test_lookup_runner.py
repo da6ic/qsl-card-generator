@@ -41,7 +41,7 @@ def _drain(queue):
         fn(*args)
 
 
-def _fake(calls, creds, *, force, progress_cb, auth_error_cb, cancel):
+def _fake(calls, creds, *, force, progress_cb, auth_error_cb, net_error_cb, cancel):
     out = {}
     for i, c in enumerate(calls, start=1):
         if cancel.is_set():
@@ -74,7 +74,7 @@ def test_second_start_cancels_first_and_only_newest_delivers():
 
 
 def test_user_cancel_delivers_partial_result():
-    def slow(calls, creds, *, force, progress_cb, auth_error_cb, cancel):
+    def slow(calls, creds, *, force, progress_cb, auth_error_cb, net_error_cb, cancel):
         out = {calls[0]: None}
         cancel.wait(0)  # erster Anruf erledigt, dann Abbruch geprüft
         return out

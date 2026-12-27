@@ -23,6 +23,7 @@ Mixins kommen nur über `_messagebox`/`_confirm`/`_ask_overwrite_remarks`/
 
 from __future__ import annotations
 
+import logging
 import subprocess
 import sys
 import threading  # noqa: F401  (Tests ersetzen appmod.threading.Thread)
@@ -30,7 +31,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from PIL import Image, ImageTk
+from PIL import Image, ImageOps, ImageTk
 
 from qslcards import __version__, dxcc, mostwanted, paths  # noqa: F401  (dxcc/mostwanted: Tests)
 from qslcards.config import AppConfig, AppearanceConfig, RecentConfig, push_recent
@@ -40,7 +41,8 @@ from qslcards.controllers.mostwanted_flow import MostWantedFlow, MostWantedPaths
 from qslcards.controllers.print_job import PrintJob
 from qslcards.controllers.session import SessionState
 from qslcards.controllers.wavelog_flow import WavelogFlow
-from qslcards.logbook import LogFormatError, parse_file, qsl_already_sent
+from qslcards.fileio import describe_os_error
+from qslcards.logbook import LogFormatError, parse_file, skips_paper_qsl
 from qslcards.lookup import DEFAULT_CACHE_PATH, lookup_calls
 from qslcards.lookup import secret as lookup_secret
 from qslcards.pdf.generator import generate
@@ -63,8 +65,10 @@ from .desktop import (  # noqa: F401  (ICON_SIZES/load_icon: Tests, Altnamen)
 from .help import HelpWindow, open_help
 from .menu import MenuActions, MenuBar
 from .preview import PreviewTable
+from .responsive import Columns, fit_to_screen
 from .scrollframe import ScrollableFrame
 from .sections import (
+    KEYRING_MISSING,
     SENDER_LABELS,
     FileSection,
     FilterSection,
@@ -131,10 +135,25 @@ UPPERCASE_SENDER_FIELDS = ("callsign", "locator", "dok")
 # Absender-Blocks, damit ein geladenes Bild die linke Spalte (und damit das
 # Fenster) nicht höher zieht.
 THUMB_MAX = (340, 210)
+# Kleinste Fenstergröße; bis dahin bleibt alles les- und bedienbar (Test:
+# tests/test_responsive.py).
+WINDOW_MIN = (440, 360)
 
 # Auto-Sync der Config
 SAVE_DEBOUNCE_MS = 600  # Verzögerung nach der letzten Änderung vor dem Speichern
 POLL_MS = 1500  # Intervall, in dem config.yaml auf externe Änderungen geprüft wird
+
+
+logger = logging.getLogger(__name__)
+
+
+def _image_problem(exc: Exception) -> str:
+    """Kurztext für die Bildfläche; Einzelheiten stehen im Protokoll."""
+    if isinstance(exc, FileNotFoundError):
+        return "Bild nicht gefunden"
+    if isinstance(exc, PermissionError):
+        return "Bild: keine Zugriffsrechte"
+    return "Kein lesbares Bild"
 
 
 def _mostwanted_paths() -> MostWantedPaths:
@@ -145,8 +164,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("QSL-Karten-Generator")
-        self.geometry("1000x780")
-        self.minsize(720, 480)
+        self.geometry(fit_to_screen(self, 1000, 780))
+        self.minsize(*WINDOW_MIN)
 
         def schedule(fn, *args):
             self.after(0, fn, *args)
@@ -223,7 +242,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self._last_mtime = self._config_mtime()
         self._wire_autosave()
         self._init_mostwanted()
-        self.after(POLL_MS, self._poll_config)
+        self._poll_after_id = self.after(POLL_MS, self._poll_config)
         if self._config_file.problem:
             # Gerettete Fassung gleich wieder als gültige Datei ablegen, damit
             # ein Absturz direkt danach nicht wieder bei der kaputten landet.
@@ -304,10 +323,6 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
     def _wavelog_stations(self, value: list) -> None:
         self._wavelog.stations = list(value)
 
-    @property
-    def _wavelog_busy(self) -> bool:
-        return self._wavelog.busy
-
     def _wavelog_sent_path(self) -> str:
         return WAVELOG_SENT_PATH
 
@@ -343,16 +358,16 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         # beim Verkleinern stehen bleiben und nur die Seite darüber schrumpft.
         self.status = StatusBar(self)
         self.status.frame.pack(side="bottom", fill="x")
-        ttk.Separator(self, orient="horizontal").pack(side="bottom", fill="x")
+        theme.rule(self).pack(side="bottom", fill="x")
 
         # Die Seiten liegen in einem scrollbaren Container; der Assistent packt
         # immer nur die aktuelle hinein.
         self.body = ScrollableFrame(self)
         self.wizard = Wizard(self, WIZARD_STEPS, self.body.inner)
         self.wizard.nav.pack(side="bottom", fill="x")
-        ttk.Separator(self, orient="horizontal").pack(side="bottom", fill="x")
+        theme.rule(self).pack(side="bottom", fill="x")
         self.wizard.head.pack(side="top", fill="x")
-        ttk.Separator(self, orient="horizontal").pack(side="top", fill="x")
+        theme.rule(self).pack(side="top", fill="x")
         self.body.outer.pack(fill="both", expand=True)
         # Fußnote zum Stern: gilt für alle Seiten -> in der Navigationsleiste.
         self.required_legend = required_legend(self.wizard.nav)
@@ -362,7 +377,12 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
                 child.configure(style="NavHint.TLabel")
             else:
                 child.configure(style="NavRequired.TLabel")
-        self.required_legend.pack(side="left", padx=(theme.PAD_SECTION * 2, 0))
+        self.wizard.set_legend(self.required_legend)
+        # Mit Tab angesprungene Felder in den sichtbaren Bereich holen.
+        for event in ("<<NextWindow>>", "<<PrevWindow>>"):
+            self.bind_all(
+                event, lambda _e: self.after_idle(lambda: self.body.see(self.focus_get())), add="+"
+            )
 
         pad = theme.PAD_SECTION
         wiz = self.wizard
@@ -387,10 +407,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.mode_section = ModeSection(right)
         self.filter_section.frame.pack(side="top", fill="x")
         self.mode_section.frame.pack(side="top", fill="x", pady=(pad, 0))
-        self.lookup_section.frame.grid(row=0, column=0, padx=(0, pad // 2), sticky="nsew")
-        right.grid(row=0, column=1, padx=(pad // 2, 0), sticky="nsew")
-        page.columnconfigure(0, weight=1)
-        page.columnconfigure(1, weight=1)
+        self.lookup_columns = Columns(page, self.lookup_section.frame, right, gap=pad)
 
         # --- Schritt 4: Gestalten
         page = wiz.page(STEP_CARDS)
@@ -402,10 +419,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.mostwanted_section = MostWantedSection(side)
         self.remarks_section.frame.pack(side="top", fill="x")
         self.mostwanted_section.frame.pack(side="top", fill="x", pady=(pad, 0))
-        self.image_section.frame.grid(row=0, column=0, padx=(0, pad // 2), sticky="nsew")
-        side.grid(row=0, column=1, padx=(pad // 2, 0), sticky="nsew")
-        top.columnconfigure(0, weight=0)  # Thumbnail hat eine feste Höchstgröße
-        top.columnconfigure(1, weight=1)
+        # Gewicht 0 links: das Thumbnail hat eine feste Höchstgröße.
+        self.design_columns = Columns(top, self.image_section.frame, side, gap=pad, weights=(0, 1))
 
         # --- Schritt 5: Prüfen (Vorschau über die ganze Höhe)
         page = wiz.page(STEP_REVIEW)
@@ -500,8 +515,9 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.file_section.load_btn.config(command=self._load_log)
         self.image_section.choose_btn.config(command=self._choose_image)
         self.image_section.path_entry.bind("<FocusOut>", self._on_image_entry_commit)
+        self.image_section.enable_drop(self._on_image_drop)
         self.output_section.browse_btn.config(command=self._browse_output)
-        self.output_section.generate_btn.config(command=self._on_generate)
+        self.wizard.set_finish("PDF erzeugen", self._on_generate)
         self.source_section.kind.trace_add(
             "write", lambda *_a: self._show_source(self.source_section.kind.get())
         )
@@ -514,15 +530,11 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.lookup_section.remember.trace_add("write", self._on_remember_lookup_toggle)
         if not lookup_secret.available():
             self.lookup_section.remember.set(False)
-            self.lookup_section.remember_check.configure(
-                state="disabled", text="Im Schlüsselbund merken (nicht verfügbar)"
-            )
+            self.lookup_section.remember_check.configure(state="disabled", text=KEYRING_MISSING)
         self.wavelog_mark_section.mark_now_btn.config(command=self._wavelog_mark_pending)
         if not wavelog_secret.available():
             self.wavelog_section.remember_key.set(False)
-            self.wavelog_section.remember_check.configure(
-                state="disabled", text="Im Schlüsselbund merken (nicht verfügbar)"
-            )
+            self.wavelog_section.remember_check.configure(state="disabled", text=KEYRING_MISSING)
 
         # Enter in einem Eingabefeld gibt den Fokus frei -> kein Highlight/Auswahl.
         self.bind_class("TEntry", "<Return>", self._defocus_entry)
@@ -580,10 +592,6 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         zeigt `_report_config_problem`.
         """
         return self._config_file.read()
-
-    @property
-    def _config_problem(self) -> str | None:
-        return self._config_file.problem
 
     def _report_config_problem(self) -> None:
         problem = self._config_file.take_problem()
@@ -648,14 +656,28 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
     def _on_var_change(self, *_args) -> None:
         if self._suppress_save:
             return
+        self.wizard.refresh_problem()
         if self._save_after_id is not None:
             self.after_cancel(self._save_after_id)
         self._save_after_id = self.after(SAVE_DEBOUNCE_MS, self._auto_save)
 
     def _auto_save(self) -> None:
         self._save_after_id = None
-        if self._write_config():
+        # Eine Fehlermeldung oder ein laufender Vorgang bleibt stehen: das
+        # verzögerte Speichern überschriebe sie sonst Sekundenbruchteile später.
+        if self._write_config() and self.status.level not in ("error", "busy"):
             self.status.set("Config automatisch gespeichert", "ok")
+
+    def destroy(self) -> None:
+        """Beim Schließen eine noch wartende Änderung speichern: das verzögerte
+        Speichern käme sonst nicht mehr dran und die letzte Eingabe wäre weg."""
+        if getattr(self, "_save_after_id", None) is not None:
+            self.after_cancel(self._save_after_id)
+            self._save_after_id = None
+            self._write_config()
+        if getattr(self, "_poll_after_id", None) is not None:
+            self.after_cancel(self._poll_after_id)
+        super().destroy()
 
     def _write_config(self) -> bool:
         """Sammelt die Config und schreibt sie (atomar, merkt die mtime)."""
@@ -663,7 +685,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         try:
             self._config_file.save(config)
         except OSError as exc:
-            self.status.set(f"Speichern fehlgeschlagen: {exc}", "error")
+            self.status.set(f"Speichern fehlgeschlagen: {describe_os_error(exc)}", "error")
             return False
         self.base_config = config
         return True
@@ -673,7 +695,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         try:
             self._reload_from_file()
         finally:
-            self.after(POLL_MS, self._poll_config)
+            self._poll_after_id = self.after(POLL_MS, self._poll_config)
 
     def _reload_from_file(self) -> None:
         result = self._config_file.reload_if_changed()
@@ -737,8 +759,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         try:
             qsos = parse_file(path)
         except OSError as exc:
-            messagebox.showerror("Fehler", f"Logbuch nicht lesbar:\n{exc}")
-            self.status.set(f"Logbuch nicht lesbar: {exc}", "error")
+            messagebox.showerror("Fehler", f"Logbuch nicht lesbar:\n{describe_os_error(exc)}")
+            self.status.set(f"Logbuch nicht lesbar: {describe_os_error(exc)}", "error")
             return
         except LogFormatError as exc:
             # Getrennt von OSError: „Datei fehlt/keine Rechte" und „Inhalt passt
@@ -747,18 +769,19 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
             messagebox.showerror("Fehler", f"Logbuch nicht verwertbar:\n{exc}")
             self.status.set(f"Logbuch nicht verwertbar: {exc}", "error")
             return
-        # Schon gesendete Karten (QSL_SENT = Y) bekommen keine neue.
-        self.session.load(qsos, "file", qsl_already_sent)
-        sent = len(self.sent_qsos)
+        # Schon gesendete/ignorierte QSOs (QSL_SENT = Y/I) bekommen keine Karte.
+        self.session.load(qsos, "file", skips_paper_qsl)
         self._pending_marks = []
         self.file_section.set_missing(False)  # Markierung eines Druckversuchs weg
-        note = f" ({sent} schon gesendet, ausgelassen)" if sent else ""
+        note = self.session.skipped_note()
         self.file_section.count_var.set(f"{len(self.qsos)} QSOs geladen{note}")
         self.status.set_info(f"{len(self.qsos)} QSOs · {Path(path).name}")
         self._remember_recent("logs", path)
         # Frische Lookups: alte Ergebnisse verwerfen und automatisch neu abrufen.
         self.lookups = {}
+        self._forget_manual_edits()
         self._update_show_sent()
+        self.wizard.refresh_problem()
         self._start_lookups(self._lookup_calls_needed())
 
     # ------------------------------------------------------------ Bild
@@ -778,6 +801,27 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.image_section.set_missing(False)  # Markierung eines Druckversuchs weg
         self._remember_recent("images", path)
 
+    def _on_image_drop(self, paths: list[str]) -> None:
+        """Auf den Abschnitt gezogene Dateien: das erste lesbare Bild gilt.
+
+        Ist keines dabei, bleibt das bisherige Frontbild stehen.
+        """
+        problem = "Kein lesbares Bild"
+        for path in paths:
+            try:
+                with Image.open(path) as img:
+                    img.verify()
+            except Exception as exc:  # noqa: BLE001 - Pillow wirft je Format anderes
+                problem = _image_problem(exc)
+                logger.warning("Abgelegte Datei %s: %s", path, exc)
+                continue
+            self._set_image(path)
+            self.wizard.refresh_problem()
+            self.status.set(f"Frontbild: {Path(path).name}", "ok")
+            return
+        names = ", ".join(Path(path).name for path in paths)
+        self.status.set(f"{problem}: {names}" if names else problem, "error")
+
     def _on_image_entry_commit(self, _event: object = None) -> None:
         """Von Hand getippter Bildpfad: Vorschau wie nach „Bild wählen…".
 
@@ -790,7 +834,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         if not path:
             self._thumb = None
             self._thumb_path = ""
-            self.image_section.thumb_label.config(text="keine Vorschau", image="")
+            self.image_section.thumb_label.config(text=self.image_section.empty_text, image="")
             return
         self._update_thumbnail(path)
         if self._thumb is not None:
@@ -802,9 +846,11 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         try:
             with Image.open(path) as img:
                 img.thumbnail(THUMB_MAX)
-                self._thumb = ImageTk.PhotoImage(img)
-        except (OSError, ValueError) as exc:
-            self.image_section.thumb_label.config(text=f"(Bild-Fehler: {exc})", image="")
+                # Gedreht wie auf der Karte (siehe `layout_front.upright_image`).
+                self._thumb = ImageTk.PhotoImage(ImageOps.exif_transpose(img))
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            self.image_section.thumb_label.config(text=_image_problem(exc), image="")
+            logger.warning("Bildvorschau %s: %s", path, exc)
             self._thumb = None
             return
         self.image_section.thumb_label.config(image=self._thumb, text="")
@@ -883,8 +929,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         Konsole, und der Ordner liegt je nach System woanders — auf macOS in
         `~/Library`, das der Finder von Haus aus versteckt.
 
-        Geschrieben wird nur im gebündelten Betrieb (`main._prepare_frozen_runtime`);
-        aus der Quelle gestartet gehen die Meldungen aufs Terminal.
+        Geschrieben wird im gebündelten Betrieb und mit QSLCARDS_LOG
+        (`main._prepare_windowed_runtime`); sonst gehen die Meldungen aufs Terminal.
         """
         path = paths.log_path()
         if not path.exists():

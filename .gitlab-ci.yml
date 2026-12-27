@@ -1,7 +1,7 @@
 # Tests + Ruff bei jedem Push (Bewertung 3.3).
 #
-# Wichtig ist Tk 9: unter Tk 8.6 scheitern Menü-Tests, und die SVG-Symbole der
-# Vorschau fehlen. Das Debian-Python im Image bringt nur Tk 8.6 mit, deshalb
+# Wichtig ist Tk 9: unter Tk 8.6 fehlen die SVG-Symbole der Vorschau (deren
+# Tests werden dort übersprungen). Das Debian-Python im Image bringt nur Tk 8.6 mit, deshalb
 # holt `uv` ein eigenständiges CPython (python-build-standalone, Tk 9).
 stages: [test]
 
@@ -23,4 +23,5 @@ test:
   script:
     - .venv/bin/python -m ruff check qslcards tests scripts
     - .venv/bin/python -m black --check qslcards tests scripts
+    - .venv/bin/python -m mypy
     - xvfb-run -a .venv/bin/python -m pytest -q -p no:cacheprovider

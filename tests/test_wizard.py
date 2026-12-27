@@ -8,8 +8,11 @@ from unittest import mock
 import pytest
 from test_gui import _load, app  # noqa: F401  (Fixture)
 
+from qslcards.controllers.lookup_runner import LookupOutcome
 from qslcards.gui import app as appmod
-from qslcards.wavelog import WavelogStation, qso_from_json
+from qslcards.gui.app_wavelog import mark_duration_note
+from qslcards.wavelog import WavelogError, WavelogStation, qso_from_json
+from qslcards.wavelog.sent_store import SentStoreError
 
 
 def _visible_pages(app):  # noqa: F811
@@ -40,11 +43,17 @@ def test_jumping_ahead_stops_at_the_first_unfinished_step(app, tmp_path):  # noq
     assert "Pflichtfelder" in app.wizard.hint_var.get()
 
 
-def test_last_step_has_no_next_button(app):  # noqa: F811
-    app.wizard.go(appmod.STEP_PRINT, check=False)
-    assert not app.wizard.next_btn.winfo_manager()
-    app.wizard.back()
-    assert app.wizard.next_btn.winfo_manager()
+def test_last_step_shows_generate_where_next_was(app):  # noqa: F811
+    wizard = app.wizard
+    place = {k: wizard.next_btn.grid_info()[k] for k in ("in", "row", "column", "sticky")}
+    assert not wizard.finish_btn.winfo_manager()
+    wizard.go(appmod.STEP_PRINT, check=False)
+    assert not wizard.next_btn.winfo_manager()
+    assert {k: wizard.finish_btn.grid_info()[k] for k in place} == place
+    assert wizard.finish_btn.cget("text") == "PDF erzeugen"
+    wizard.back()
+    assert wizard.next_btn.winfo_manager()
+    assert not wizard.finish_btn.winfo_manager()
 
 
 def test_source_switch_shows_only_the_matching_section(app):  # noqa: F811
@@ -324,3 +333,78 @@ def test_mark_summary_on_the_print_page(app):  # noqa: F811
     box.showwarning.assert_not_called()
     text = app.wavelog_mark_section.summary.get("1.0", "end")
     assert "0 QSO(s)" in text and "QSO 10: Wavelog meldet Fehler 500." in text
+
+
+# -- Zweite Bewertung B.2: abgebrochener Lookup ------------------------------
+
+
+def test_cancelled_lookup_leaves_missing_stations_open(app, tmp_path):  # noqa: F811
+    log = SENT_ADIF.replace("<QSL_SENT:1>Y ", "")
+    _load(app, tmp_path, log=log)
+    # Ohne Zugangsdaten gilt überall der Standardweg.
+    assert len(app.preview.included_cards()) == 2
+
+    app._lookup_signature = ("user", "pw", "", "")
+    # EA8ABC: nachgeschlagen, nichts gefunden. JA1XYZ: nicht mehr abgefragt.
+    app._lookups_done(LookupOutcome(1, {"EA8ABC": None}, cancelled=True))
+    assert [c.recipient_call for c in app.preview.included_cards()] == ["EA8ABC"]
+    assert "1 offen" in app.preview.status_var.get()
+    iid, card = next(
+        (i, c) for i, (c, _inc) in app.preview._rows.items() if c.recipient_call == "JA1XYZ"
+    )
+    assert app.preview._via_display(card) == "offen"
+
+    # Von Hand gesetzter Weg gibt die Karte frei.
+    app.preview._commit_edit(iid, "via", "D")
+    assert len(app.preview.included_cards()) == 2
+
+    # Nachgeholt: ganz normal.
+    app._lookups_done(LookupOutcome(2, {"JA1XYZ": None}))
+    assert len(app.preview.included_cards()) == 2
+    assert not any(c.lookup_open for c in app.preview.all_cards())
+
+
+# -- Zweite Bewertung B.6/B.8: Markieren mit Fehlern -------------------------
+
+
+def _loaded_wavelog(app):  # noqa: F811
+    second = qso_from_json(
+        {"id": 12, "call": "DL1ABC", "qso_date": "2026-10-21 09:00:00", "qsl_sent": "N"}
+    )
+    app.source_section.kind.set("wavelog")
+    app.wavelog_section.url.set("https://log.example.org")
+    app._wavelog_qsos_done(WavelogStation(1, "Home", "DL0QSL"), [*_wavelog_qsos(), second], None)
+    app._pending_marks = app._marks_for(app.preview.included_cards())
+
+
+def test_partly_failed_marking_keeps_the_rest_pending(app):  # noqa: F811
+    _loaded_wavelog(app)
+    app._wavelog_mark_done((["10"], ["QSO 12: Wavelog meldet Fehler 500."]), None)
+    assert [q.call for q in app.qsos] == ["DL1ABC"]
+    assert [m.qso_id for m in app._pending_marks] == ["12"]
+    assert "Fehler 500" in app.wavelog_mark_section.summary.get("1.0", "end")
+    assert str(app.wavelog_mark_section.mark_now_btn.cget("state")) == "normal"
+
+
+def test_unsaved_sent_list_is_reported_but_qsos_count_as_sent(app):  # noqa: F811
+    _loaded_wavelog(app)
+    with (
+        mock.patch.object(app._wavelog, "record_marked", side_effect=SentStoreError("kaputt")),
+        mock.patch.object(appmod, "messagebox") as box,
+    ):
+        app._wavelog_mark_done((["10", "12"], []), None)
+    box.showwarning.assert_called_once()
+    assert "kaputt" in box.showwarning.call_args.args[1]
+    assert app.qsos == [] and app._pending_marks == []
+
+
+def test_failed_marking_changes_nothing(app):  # noqa: F811
+    _loaded_wavelog(app)
+    app._wavelog_mark_done(None, WavelogError("Keine Verbindung"))
+    assert len(app.qsos) == 2 and len(app._pending_marks) == 2
+
+
+def test_duration_note_only_for_many_qsos():
+    assert mark_duration_note(3) == ""
+    assert "30 s" in mark_duration_note(60)
+    assert "4 min" in mark_duration_note(500)
