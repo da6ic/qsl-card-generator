@@ -29,7 +29,7 @@ from qslcards import paths
 
 from .responsive import fit_to_screen
 from .scrolling import bind_wheel, wheel_step
-from .theme import PAD_INNER, Palette
+from .theme import LISTBOX_PAD, PAD_INNER, Palette
 
 # Dateiname des Handbuchs (der Name steht in `paths`, wie alle anderen auch).
 HANDBOOK_NAME = paths.HANDBOOK_NAME
@@ -334,6 +334,8 @@ class HelpWindow(tk.Toplevel):
             activestyle="none",
             exportselection=False,
             highlightthickness=1,
+            borderwidth=LISTBOX_PAD,
+            relief="flat",
         )
         self.sidebar.grid(row=0, column=0, sticky="ns", padx=(0, PAD_INNER))
         self.sidebar.bind("<<ListboxSelect>>", self._on_chapter_selected)
@@ -344,9 +346,10 @@ class HelpWindow(tk.Toplevel):
             wrap="word",
             padx=PAD_INNER * 2,
             pady=PAD_INNER,
-            borderwidth=1,
-            relief="solid",
-            highlightthickness=0,
+            # Rahmen = Fokusring; `relief="solid"` wäre unter X11 schwarz.
+            borderwidth=0,
+            relief="flat",
+            highlightthickness=1,
             cursor="arrow",
             state="disabled",
         )
@@ -444,6 +447,7 @@ class HelpWindow(tk.Toplevel):
             selectbackground=palette.select_bg,
             selectforeground=palette.text,
             highlightbackground=palette.border,
+            highlightcolor=palette.border,
         )
         self.sidebar.configure(
             background=palette.surface,

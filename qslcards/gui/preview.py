@@ -138,7 +138,7 @@ class PreviewTable:
             self.tree.column(col, width=70, anchor="center", stretch=False)
         # Die festen Breiten müssen Titel + Stift-Symbol fassen („Drucken ✎",
         # „Route/Manager ✎"), sie wachsen nicht mehr mit.
-        self.tree.column("print", width=82)
+        self.tree.column("print", width=92)
         self.tree.column("call", width=85)
         self.tree.column("mw", width=45)
         self.tree.column("qsos", width=60)
@@ -156,6 +156,10 @@ class PreviewTable:
         self.tree.configure(yscrollcommand=self._on_yview)
         self.tree.grid(row=1, column=0, sticky="nsew")
         self.scroll.grid(row=1, column=1, sticky="ns")
+        # Passt alles hinein, verschwindet der Balken; sein Platz bleibt frei,
+        # damit die Spalten nicht springen.
+        self.frame.columnconfigure(1, minsize=self.scroll.winfo_reqwidth())
+        self.scroll.grid_remove()
         # Waagerecht scrollen, wenn das Fenster schmaler ist als alle Spalten; der
         # Balken erscheint nur dann (`_on_xview`).
         self.hscroll = ttk.Scrollbar(self.frame, orient="horizontal", command=self.tree.xview)
@@ -407,6 +411,10 @@ class PreviewTable:
         Scrollen einen offenen Editor (übernimmt wie „Fokus verloren"), damit er
         nicht an alter Pixelposition hängen bleibt; versteckt den Hover-Stift."""
         self.scroll.set(first, last)
+        if float(first) <= 0.0 and float(last) >= 1.0:
+            self.scroll.grid_remove()
+        else:
+            self.scroll.grid()
         if self._editor_commit is not None:
             self._editor_commit()
         self._hide_hover_icon()

@@ -197,3 +197,24 @@ def test_named_fonts_survive_garbage_collection(root):
 
 if __name__ == "__main__":  # pragma: no cover
     raise SystemExit(pytest.main([__file__, "-v"]))
+
+
+def _contrast(a: str, b: str) -> float:
+    def luminance(color: str) -> float:
+        parts = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in parts)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    light, dark = sorted((luminance(a), luminance(b)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+@pytest.mark.parametrize("pal", [theme.LIGHT, theme.DARK], ids=["hell", "dunkel"])
+def test_colors_are_readable(pal):
+    """Text und Kästchenrahmen müssen sich auf jeder Fläche abheben (WCAG)."""
+    for ground in (pal.bg, pal.surface, pal.surface_alt):
+        assert _contrast(pal.text, ground) >= 7
+        assert _contrast(pal.text_muted, ground) >= 4.5
+        assert _contrast(pal.text_disabled, ground) >= 3
+    assert _contrast(pal.accent_text, pal.accent) >= 4.5
+    assert _contrast(pal.accent, pal.bg) >= 4.5

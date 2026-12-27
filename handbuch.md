@@ -21,7 +21,7 @@ Deine Absenderangaben und alle Einstellungen werden für die nächste Benutzung
 legst sie auf Wunsch in den Schlüsselbund.
 
 Pflichtangaben sind mit einem roten `*` markiert. Fehlt eine davon, nennt dir das
-Programm unten in der Leiste neben „Weiter", was noch fehlt, und markiert die
+Programm unten in der Leiste neben „Weiter“, was noch fehlt, und markiert die
 betroffenen Felder rot.
 
 ## Der Weg zur fertigen PDF {#ueberblick}
@@ -45,14 +45,14 @@ einen Schritt oben kannst du auch direkt klicken.
 6. **Druck** — [Druckmodus einstellen](#abschnitt-10) (Duplex, Bogen,
    QR-Code, Seitenrand) und die [PDF erzeugen](#abschnitt-11). Kamen die QSOs
    aus Wavelog, markiert das Programm sie danach auf Wunsch als
-   „Papier-QSL gesendet".
+   „Papier-QSL gesendet“.
 
 Hast du die Zugangsdaten für QRZ/HamQTH erst in Schritt 3 eingetragen, schlägt
 das Programm die Stationen beim Verlassen von Schritt 3 automatisch nach.
 
 Die Farben der Oberfläche sind nicht einzeln ausgesucht, sondern aus einer
 Grundfarbe (Funk-Cyan) über den Farbkreis abgeleitet: Grün liegt 60° daneben,
-Rot und Bernstein auf den beiden „geteilten Komplementärfarben" gegenüber.
+Rot und Bernstein auf den beiden „geteilten Komplementärfarben“ gegenüber.
 
 Die unterstrichenen Verweise kannst du anklicken — auch überall sonst im
 Handbuch, wo auf ein anderes Kapitel hingewiesen wird. Über die Kapitelliste am
@@ -78,7 +78,7 @@ Dateiendung ist nur ein Filter im Auswahlfenster; heißt deine Cabrillo-Datei
 trotzdem.
 
 Passt der Inhalt zu keinem der beiden Formate, sagt das Programm dir das —
-statt kommentarlos „0 QSOs" anzuzeigen. Dein bisher geladenes Log bleibt in dem
+statt kommentarlos „0 QSOs“ anzuzeigen. Dein bisher geladenes Log bleibt in dem
 Fall unverändert stehen.
 
 Diese Felder aus dem Log landen auf der Karte:
@@ -117,7 +117,7 @@ braucht. Daran ändert sich für dich Folgendes:
   23-cm-Band.
 - **Ein Contest-Log ist groß.** Bei mehreren hundert QSOs dauert die
   Stationsabfrage ([Kapitel 6](#abschnitt-6)) entsprechend lange. „Eine Karte
-  pro Station" ([Kapitel 5](#abschnitt-5)) ist hier meist die bessere Wahl.
+  pro Station“ ([Kapitel 5](#abschnitt-5)) ist hier meist die bessere Wahl.
 
 Ein erneutes **Log laden** baut die Kartenliste komplett neu auf. Deine
 Korrekturen in der Vorschau ([Kapitel 9](#abschnitt-9)) gehen dabei verloren,
@@ -165,20 +165,20 @@ wäre das Sicherheitsnetz unbemerkt weg.
 
 **Bewusst nachdrucken** (Karte verloren, Rückläufer vom Büro): In der
 [Vorschau](#abschnitt-9) **Schon gesendete anzeigen** anhaken. Die gesendeten
-QSOs erscheinen als eigene Karten auf „Drucken: Nein"; hake die gewünschten an.
+QSOs erscheinen als eigene Karten auf „Drucken: Nein“; hake die gewünschten an.
 Nachdrucke werden in Wavelog nicht noch einmal markiert.
 
 **Bei Logdateien** vermerkt das Programm nach dem Druck nichts: wer dieselbe
 ADIF-Datei zweimal lädt, druckt zweimal. Setze die gedruckten QSOs deshalb in
-deinem Logprogramm auf „QSL gesendet" und exportiere neu.
+deinem Logprogramm auf „QSL gesendet“ und exportiere neu.
 
 Leere Absenderfelder (Rufzeichen, Locator, CQ-Zone, ITU) füllt das Programm aus
 dem Stationsstandort; was du schon eingetragen hast, bleibt stehen.
 
-**Nach dem Druck:** Ist in Schritt 6 „als Papier-QSL gesendet markieren" an,
+**Nach dem Druck:** Ist in Schritt 6 „als Papier-QSL gesendet markieren“ an,
 fragt das Programm nach dem Erzeugen der PDF, ob es die QSOs der gedruckten
 Karten in Wavelog markieren soll. Es setzt dann *QSL gesendet = Ja*, das heutige
-Datum und den Weg (Büro, Direkt oder Manager). Sagst du „Abbrechen", kannst du
+Datum und den Weg (Büro, Direkt oder Manager). Sagst du „Abbrechen“, kannst du
 das später mit **Jetzt markieren** nachholen — auch nach einem Neustart: die
 offenen Markierungen merkt sich das Programm in `wavelog_sent.json`. Karten über
 **eQSL oder LoTW** werden nie als Papier-QSL markiert. Nach dem Markieren steht
@@ -232,7 +232,7 @@ und zeigt nur die ausgefüllten Werte.
 Unter **Markierungen** stellst du zwei Dinge für alle Karten ein:
 
 - **QSL-Markierung** — `PSE QSL` (bitte um Karte) oder `TNX QSL` (Dank für die
-  erhaltene Karte); „Leer lassen" druckt nichts.
+  erhaltene Karte); „Leer lassen“ druckt nichts.
 - **Bestätigung** — `Confirming QSO` oder `Confirming SWL-Report`, mittig oben
   auf der Karte.
 
@@ -276,13 +276,13 @@ passende Stelle:
 
 Gedruckt wird pro Karte der oberste aktive Weg, den die Station auch annimmt.
 Nimmt sie keinen der aktiven Wege an, steht die Karte in der Vorschau auf
-„Drucken: Nein".
+„Drucken: Nein“.
 
 **Beispiel:** Die Voreinstellung ist `Büro`, `Direkt`, dann die Trennlinie. So
 werden Papierkarten gedruckt, für rein elektronische Bestätigungen brauchst du
 keine. Eine Station, die nur LoTW nutzt, fällt damit heraus — genau so ist es
 gemeint. Willst du sie trotzdem, ziehe die Trennlinie tiefer oder schalte die
-einzelne Karte in der Vorschau von Hand auf „Ja".
+einzelne Karte in der Vorschau von Hand auf „Ja“.
 
 Ohne Lookup-Zugangsdaten kennt das Programm keine Wege und setzt alle Stationen
 auf Büro. Dann werden schlicht alle Karten gedruckt.
@@ -301,12 +301,12 @@ Auf eine Karte passen **6 QSO-Zeilen**. Steht auf der Karte eine Bemerkung
 
 ## 6. Lookups {#abschnitt-6}
 
-Ein „Lookup" ist die Abfrage einer Rufzeichendatenbank im Internet. Sie liefert
+Ein „Lookup“ ist die Abfrage einer Rufzeichendatenbank im Internet. Sie liefert
 drei Dinge, die im Logbuch nicht stehen:
 
 - welche **Zustellwege** die Station annimmt ([Kapitel 4](#abschnitt-4)),
 - den **QSL-Manager**, falls es einen gibt — sein Rufzeichen steht dann auf der
-  Karte im Feld „Via:",
+  Karte im Feld „Via:“,
 - die **Postanschrift** für den Adressexport.
 
 Der Lookup startet **automatisch**, sobald du ein Logbuch lädst, und läuft im
@@ -336,7 +336,7 @@ Ohne Zugangsdaten schaut das Programm nicht nach. Alle Stationen bekommen dann
 den Standardweg Büro, Adressen bleiben leer.
 
 Damit dieselbe Station nicht bei jedem Start neu abgefragt wird, merkt sich das
-Programm die Antworten in der Datei `lookup_cache.json`. Auch „nicht gefunden"
+Programm die Antworten in der Datei `lookup_cache.json`. Auch „nicht gefunden“
 wird gemerkt.
 
 - **Neu abrufen** (Knopf in der Vorschau) holt zuerst nur die noch offenen
@@ -344,7 +344,7 @@ wird gemerkt.
 - **Aktionen ▸ Lookup-Cache leeren…** wirft alles weg. Das ist der richtige
   Griff, wenn du weißt, dass sich Angaben geändert haben.
 
-**Wenn du Zugangsdaten nachträgst, drücke „Neu abrufen".** Ein Beispiel: Du hast
+**Wenn du Zugangsdaten nachträgst, drücke „Neu abrufen“.** Ein Beispiel: Du hast
 eine Sitzung lang nur mit QRZ gearbeitet — dann stehen im Cache Antworten *ohne*
 Zustellwege, weil QRZ keine liefert. Trägst du später zusätzlich HamQTH ein,
 antwortet für diese Stationen weiterhin der Cache, und in Abschnitt 4 tut sich
@@ -381,7 +381,7 @@ auf, getrennt nach Mixed, CW, Phone und Digital.
 
 - **Nur Most Wanted drucken** — schaltet den Filter ein. Aus: Es zählen nur die
   Zustellwege ([Kapitel 4](#abschnitt-4)), wie gewohnt.
-- **Top** — wie viele Plätze der Rangliste zählen, von 1 bis 340. Mit „50" wird
+- **Top** — wie viele Plätze der Rangliste zählen, von 1 bis 340. Mit „50“ wird
   nur gedruckt, was unter den 50 gesuchtesten Gebieten ist.
 - **Kategorie** — an welcher Rangliste gemessen wird. **Automatisch (nach
   Mode)** nimmt für jedes QSO die passende: CW für CW, Phone für SSB, AM und FM,
@@ -393,7 +393,7 @@ auf, getrennt nach Mixed, CW, Phone und Digital.
 
 Ist der Filter an, muss eine Karte **beides** erfüllen: einen aktiven Zustellweg
 haben und unter den ersten Plätzen liegen. Alles andere steht in der Vorschau auf
-„Drucken: Nein" ([Kapitel 9](#abschnitt-9)), wo du einzelne Karten trotzdem von
+„Drucken: Nein“ ([Kapitel 9](#abschnitt-9)), wo du einzelne Karten trotzdem von
 Hand einschalten kannst.
 
 **Woher kennt das Programm das DXCC-Gebiet?** In dieser Reihenfolge:
@@ -409,7 +409,7 @@ Hand einschalten kannst.
    6](#abschnitt-6)), falls du Zugangsdaten eingetragen hast.
 
 **Eine Karte ohne bekanntes Gebiet wird bei eingeschaltetem Filter nicht
-gedruckt**; in der Vorschau steht dann `?` in der Spalte „MW". `/MM` (auf See)
+gedruckt**; in der Vorschau steht dann `?` in der Spalte „MW“. `/MM` (auf See)
 und `/AM` (in der Luft) zählen für kein Gebiet.
 
 Die Liste holt das Programm **selbst**, sobald du den Filter einschaltest, und
@@ -420,15 +420,15 @@ Solange geladen wird, kannst du noch keine Karten erzeugen. Rechts in der Zeile
 steht, welcher Jahrgang der GDXF-Liste gilt und wann er abgerufen wurde.
 
 Ist die GDXF-Seite nicht erreichbar, gilt die zuletzt gespeicherte Liste weiter
-(rechts steht dann „Abruf fehlgeschlagen").
-Gibt es noch gar keine, steht dort „GDXF-Liste nicht abrufbar" und **keine**
+(rechts steht dann „Abruf fehlgeschlagen“).
+Gibt es noch gar keine, steht dort „GDXF-Liste nicht abrufbar“ und **keine**
 Karte ist zum Drucken markiert — schalte den Filter dann aus oder versuche es
 später noch einmal (Filter aus- und wieder einschalten).
 
 ## 8. Bemerkungen {#abschnitt-8}
 
 Der Text unter **Text für alle Karten** erscheint auf jeder Karte im
-REMARKS-Kasten, zum Beispiel „Vielen Dank für das nette QSO im 40-m-Band".
+REMARKS-Kasten, zum Beispiel „Vielen Dank für das nette QSO im 40-m-Band“.
 
 - Maximal **80 Zeichen**. Ein gewöhnlicher Satz dieser Länge passt in die Zeile;
   wird er breiter, druckt das Programm ihn kleiner, statt ihn abzuschneiden.
@@ -447,7 +447,7 @@ Einzelfälle, bevor gedruckt wird.
 
 Die Spalten:
 
-- **Drucken** — `Ja` oder `Nein`. Zeilen auf „Nein" sind ausgegraut und landen
+- **Drucken** — `Ja` oder `Nein`. Zeilen auf „Nein“ sind ausgegraut und landen
   nicht in der PDF.
 - **Call** — das Rufzeichen der Gegenstation.
 - **MW** — der Platz des DXCC-Gebiets in der Most-Wanted-Liste
@@ -456,7 +456,7 @@ Die Spalten:
   noch keine Liste geladen ist.
 - **#QSOs** — wie viele QSO-Zeilen auf dieser Karte stehen.
 - **Via** — der Zustellweg, über den diese Karte ginge.
-- **Route/Manager** — das Manager-Rufzeichen für das Feld „Via:" auf der Karte.
+- **Route/Manager** — das Manager-Rufzeichen für das Feld „Via:“ auf der Karte.
 - **Remarks** — die Bemerkung dieser einen Karte.
 - **Datum** und **UTC** — vom ersten QSO der Karte.
 
@@ -472,7 +472,7 @@ Bedienen:
   Reihenfolge, die du hier siehst.
 
 Stellst du bei einer Karte den Via-Weg von Hand ein, wird sie automatisch auf
-„Drucken: Ja" gesetzt — außer der Most-Wanted-Filter ([Kapitel 7](#abschnitt-7))
+„Drucken: Ja“ gesetzt — außer der Most-Wanted-Filter ([Kapitel 7](#abschnitt-7))
 schließt sie aus.
 
 Steht in Via und Route noch `…`, läuft der Lookup — dann ist nichts änderbar,
@@ -481,11 +481,11 @@ warte kurz.
 **Schon gesendete anzeigen** (oben in der Vorschau, mit Anzahl) blendet QSOs
 ein, für die schon eine Papier-QSL gesendet wurde oder die im Log auf
 „ignorieren“ stehen — für einen bewussten
-Nachdruck. Sie stehen als eigene Karten auf „Nein"; hake an, was du nachdrucken
+Nachdruck. Sie stehen als eigene Karten auf „Nein“; hake an, was du nachdrucken
 willst.
 
-Alle Korrekturen hier gelten **nur für diese Sitzung**. „Log laden" oder „Neu
-abrufen" bauen die Liste neu auf und verwerfen sie.
+Alle Korrekturen hier gelten **nur für diese Sitzung**. „Neu abrufen“ behält
+sie; erst ein neu geladenes Log verwirft sie.
 
 ## 10. Druckmodus {#abschnitt-10}
 
@@ -532,7 +532,7 @@ Karte**: zwischen zwei Karten liegt deshalb ein doppelt breiter weißer Streifen
 durch dessen Mitte du schneidest — so hat jede fertige Karte ringsum ihren Rand.
 
 Wichtig beim Drucken: Stelle im Druckdialog die Skalierung auf **100 % bzw.
-„keine Anpassung"**. Wählt der Druckertreiber „An Seite anpassen", schrumpft er
+„keine Anpassung“**. Wählt der Druckertreiber „An Seite anpassen“, schrumpft er
 die Karte ein zweites Mal und die eingestellten Ränder stimmen nicht mehr.
 
 ## 11. Ausgabe {#abschnitt-11}
@@ -575,7 +575,7 @@ Kürzel, das auf deinem Rechner gilt.
 - **Ausgabeziel wählen…** — Windows/Linux `Strg + Umschalt + S`, macOS `⌘ + ⇧ +
   S`
 - **PDF erzeugen** — Windows/Linux `Strg + P`, macOS `⌘ + P`
-- **Beenden** — Windows/Linux `Strg + Q`. Auf macOS steht „Beenden" wie üblich
+- **Beenden** — Windows/Linux `Strg + Q`. Auf macOS steht „Beenden“ wie üblich
   im Programmmenü ganz links und hört auf `⌘ + Q`.
 
 ### Aktionen
@@ -610,11 +610,11 @@ Doppelklick starten. Er braucht keine Adminrechte, legt einen Eintrag im
 Startmenü an und lässt sich unter *Einstellungen ▸ Apps* wieder entfernen.
 Eine neue Fassung installierst du einfach darüber, deine Einstellungen
 bleiben. Beim ersten
-Start meldet Windows „Der Computer wurde durch Windows geschützt" — das
+Start meldet Windows „Der Computer wurde durch Windows geschützt“ — das
 Programm ist nicht signiert. Über *Weitere Informationen* ▸ *Trotzdem
 ausführen* geht es weiter.
 
-**macOS** — die `.dmg` öffnen und die App auf „Programme" ziehen (oder das ZIP
+**macOS** — die `.dmg` öffnen und die App auf „Programme“ ziehen (oder das ZIP
 entpacken und die App dorthin legen, wo du sie haben willst). Beim ersten Start
 verweigert macOS den Start: die App ist signiert, aber nicht bei Apple
 registriert. Der Weg daran vorbei hängt an der Version — auf **macOS 15 und
@@ -694,15 +694,15 @@ Das geht nur, wenn der Programmordner beschreibbar ist — unter Windows also
 
 ## Wenn etwas nicht klappt {#probleme}
 
-**„Pflichtangaben fehlen"** — es fehlt eine der mit `*` markierten Angaben. Die
+**„Pflichtangaben fehlen“** — es fehlt eine der mit `*` markierten Angaben. Die
 Leiste unten nennt alle auf einmal, die Stellen sind rot markiert und der
 Assistent springt zur ersten davon.
 
-**„Einstellungen beschädigt"** — die `config.yaml` war nicht lesbar (meist ein
+**„Einstellungen beschädigt“** — die `config.yaml` war nicht lesbar (meist ein
 Absturz beim Speichern). Das Programm hat die letzte Sicherung geladen; die
 kaputte Datei liegt als `config.yaml.defekt` daneben ([Dateien](#dateien)).
 
-**„Logbuch nicht verwertbar"** — die Datei ist weder ADIF noch Cabrillo.
+**„Logbuch nicht verwertbar“** — die Datei ist weder ADIF noch Cabrillo.
 Hast du vielleicht eine Auswertung oder eine Tabelle erwischt statt der
 Logdatei selbst? Ein ADIF-Log enthält Einträge wie `<CALL:5>`, ein Cabrillo-Log
 beginnt mit `START-OF-LOG:` ([Kapitel 1](#abschnitt-1)).
@@ -710,15 +710,15 @@ beginnt mit `START-OF-LOG:` ([Kapitel 1](#abschnitt-1)).
 **Die Spalte SIGNAL REPORT bleibt leer** — bei einem Contest-Log ist das normal:
 viele Contests tauschen gar keinen Rapport aus ([Kapitel 1](#abschnitt-1)).
 
-**„PDF erzeugen" reagiert nicht** — läuft noch der Lookup oder lädt die
+**„PDF erzeugen“ reagiert nicht** — läuft noch der Lookup oder lädt die
 Most-Wanted-Liste? Solange ist der Knopf gesperrt. Der Status unten im Fenster
 bzw. in Abschnitt 7 sagt, wie weit es ist.
 
 **Eine Station fehlt in der Kartenliste** — sie nimmt keinen der aktiven
 Zustellwege an ([Kapitel 4](#abschnitt-4)). Zieh die Trennlinie tiefer oder
-setze die Karte in der Vorschau von Hand auf „Drucken: Ja". Ist der
+setze die Karte in der Vorschau von Hand auf „Drucken: Ja“. Ist der
 Most-Wanted-Filter an ([Kapitel 7](#abschnitt-7)), liegt ihr Gebiet vielleicht
-nicht unter den ersten Plätzen — oder es ist unbekannt (`?` in der Spalte „MW").
+nicht unter den ersten Plätzen — oder es ist unbekannt (`?` in der Spalte „MW“).
 
 **Alle Karten stehen auf Büro** — dann gibt es keine Lookup-Zugangsdaten oder
 die Abfrage ist fehlgeschlagen. Prüfe [Abschnitt 6](#abschnitt-6). Nach jedem
@@ -726,10 +726,10 @@ Programmstart sind die vier Felder leer, außer du hast **Im Schlüsselbund
 merken** angehakt.
 
 **Der Manager stimmt nicht** — die Datenbank ist nicht immer aktuell. Korrigiere
-das Feld „Route/Manager" in der Vorschau, oder leere den Cache und frage neu ab.
+das Feld „Route/Manager“ in der Vorschau, oder leere den Cache und frage neu ab.
 
 **Die Ränder im Ausdruck stimmen nicht** — fast immer die Skalierung im
-Druckdialog; sie muss auf 100 % / „keine Anpassung" stehen ([Kapitel
+Druckdialog; sie muss auf 100 % / „keine Anpassung“ stehen ([Kapitel
 10](#abschnitt-10)).
 
 **Etwas anderes klemmt** — dann schau ins Protokoll: **Hilfe ▸ Protokoll

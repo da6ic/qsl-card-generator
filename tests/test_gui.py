@@ -948,6 +948,7 @@ def test_page_wheel_handles_platform_deltas(app):
     die Verdrahtung mit dem Canvas.)
     """
     canvas = app.body.canvas
+    app.body.overflow = True  # die Seite ist höher als das Fenster
     scrolled = []
     canvas.yview_scroll = lambda step, what: scrolled.append(step)  # type: ignore[method-assign]
     wheel = app.body._on_mousewheel
@@ -1165,7 +1166,12 @@ def test_typed_image_path_shows_thumbnail(app, tmp_path):
     app.image_section.path_var.set(str(tmp_path / "fehlt.png"))
     app._on_image_entry_commit()
     assert app._thumb is None
-    assert "Bild-Fehler" in str(app.image_section.thumb_label.cget("text"))
+    assert str(app.image_section.thumb_label.cget("text")) == "Bild nicht gefunden"
+
+    (tmp_path / "text.png").write_text("kein Bild")
+    app.image_section.path_var.set(str(tmp_path / "text.png"))
+    app._on_image_entry_commit()
+    assert str(app.image_section.thumb_label.cget("text")) == "Kein lesbares Bild"
 
     app.image_section.path_var.set("")
     app._on_image_entry_commit()
@@ -1512,7 +1518,7 @@ def test_review_step_fills_the_window_without_page_scroll(app, tmp_path):
     assert scrolled == []
     app.wizard.go(appmod.STEP_CARDS, check=False)
     app.update()
-    assert not app.body.fill and app.body.vscroll.winfo_ismapped()
+    assert not app.body.fill
 
 
 def test_closing_saves_a_pending_change(app):

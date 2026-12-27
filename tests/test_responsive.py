@@ -151,3 +151,22 @@ def test_help_window_drops_the_chapter_list_when_narrow(app):  # noqa: F811
 def test_break_lines():
     assert break_lines("aaa bbb ccc", 7, len) == "aaa bbb\nccc"
     assert break_lines("langeswort b", 4, len) == "langeswort\nb"
+
+
+def test_scrollbar_only_when_there_is_something_to_scroll(app):  # noqa: F811
+    app.geometry("1000x780")
+    app.wizard.go(0, check=False)
+    _settle(app)
+    width = app.body.canvas.winfo_width()
+    assert not app.body.vscroll.winfo_ismapped()
+    app.geometry("1000x380")
+    app.wizard.go(1, check=False)
+    _settle(app)
+    assert app.body.vscroll.winfo_ismapped()
+    assert app.body.canvas.winfo_width() == width  # nichts springt zur Seite
+    app.body.canvas.yview_moveto(1.0)
+    app.geometry("1000x780")
+    app.wizard.go(0, check=False)
+    _settle(app)
+    assert not app.body.vscroll.winfo_ismapped()
+    assert app.body.canvas.canvasy(0) == 0

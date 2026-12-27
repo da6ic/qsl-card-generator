@@ -7,6 +7,7 @@ leere oder halbe Datei.
 
 from __future__ import annotations
 
+import errno
 import os
 import tempfile
 from collections.abc import Iterator
@@ -76,3 +77,19 @@ def atomic_write_bytes(path: str | Path, data: bytes) -> None:
         except OSError:
             pass
         raise
+
+
+def describe_os_error(exc: OSError) -> str:
+    """Dateifehler in Worten statt „[Errno 2] No such file or directory: …"."""
+    name = f"„{exc.filename}“" if exc.filename else "Die Datei"
+    if exc.errno is None:  # eigene, schon deutsche Meldung (siehe `staged_output`)
+        return str(exc)
+    if isinstance(exc, FileNotFoundError):
+        return f"{name} gibt es nicht."
+    if isinstance(exc, IsADirectoryError):
+        return f"{name} ist ein Ordner."
+    if isinstance(exc, PermissionError):
+        return f"{name}: keine Zugriffsrechte."
+    if exc.errno == errno.ENOSPC:
+        return "Der Datenträger ist voll."
+    return str(exc)

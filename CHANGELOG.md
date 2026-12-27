@@ -42,6 +42,13 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
 - Mikrowellenbänder (auch QO-100): das Band fehlte im QR-Code, und bei Logs ohne
   Frequenz blieb die Spalte FREQ leer.
 - Schritt 4: der Auswahlpfeil der Most-Wanted-Kategorie war abgeschnitten.
+- **Optik**: Knöpfe haben wieder einen sichtbaren Rand (im hellen Thema waren
+  „Zurück" und „Durchsuchen…" weiß auf weiß), leere Kästchen und ausgegraute Zeilen
+  sind besser zu erkennen, Trennlinien und Handbuch-Rahmen nicht mehr schwarz bzw.
+  weiß, aufgeklappte Menüs heben sich vom Fenster ab. Scrollbalken erscheinen nur
+  noch, wenn etwas zu scrollen ist, und sehen nicht mehr zweigeteilt aus.
+- Menü unter Windows/Linux: „Strg+Umschalt+R" statt „Ctrl+Shift+R". Fehlende oder
+  gesperrte Dateien werden auf Deutsch gemeldet statt mit „[Errno 2] …".
 - „Config automatisch gespeichert" verdeckt keine Fehlermeldung mehr; der Hinweis
   neben „Weiter" verschwindet, sobald das Fehlende eingetragen ist.
 - Linux: Strg+A wählt im Eingabefeld alles aus (sprang nur an den Zeilenanfang).

@@ -24,7 +24,7 @@ from qslcards.pdf.geometry import PRINT_MARGIN_MAX, SHEET_MODE_A4_4UP, SHEET_MOD
 
 from .icon_canvas import icon_canvas
 from .responsive import Columns, Flow, wrap_button_text, wrap_label
-from .theme import GAP_COL, GAP_ROW, PAD_INNER, Palette
+from .theme import GAP_COL, GAP_ROW, PAD_INNER, Palette, rule
 
 # Kantenlänge des Icons im „Über"-Dialog (Tk-Punkte).
 ABOUT_ICON_SIZE = 64
@@ -515,7 +515,7 @@ class SenderSection:
 
     def _add_separator(self, row: int, caption: str) -> int:
         """Trennlinie mit Beschriftung; gliedert den langen Absender-Block."""
-        ttk.Separator(self.frame, orient="horizontal").grid(
+        rule(self.frame).grid(
             row=row, column=0, columnspan=2, sticky="we", pady=(PAD_INNER, GAP_ROW)
         )
         ttk.Label(self.frame, text=caption, style="Muted.TLabel").grid(
@@ -917,9 +917,7 @@ class PrintModeSection:
         # abgesetzt (sonst läse sich die Checkbox wie eine dritte Modus-Option).
         # Die Variable trägt direkt den Config-Wert (on/off-value), damit app.py
         # nichts umrechnen muss.
-        ttk.Separator(self.modes_frame, orient="horizontal").grid(
-            row=2, column=0, pady=(PAD_INNER, GAP_ROW), sticky="we"
-        )
+        rule(self.modes_frame).grid(row=2, column=0, pady=(PAD_INNER, GAP_ROW), sticky="we")
         self.sheet_mode = tk.StringVar(value=SHEET_MODE_SINGLE)
         self.sheet_check = ttk.Checkbutton(
             self.modes_frame,
@@ -1239,6 +1237,7 @@ class WavelogSection:
             ttk.Label(f, textvariable=self.warning_var, style="Warning.TLabel")
         )
         self.warning_label.grid(row=8, column=0, columnspan=4, pady=(GAP_ROW, 0), sticky="we")
+        self.warning_label.grid_remove()
         f.columnconfigure(2, weight=1)
 
     def mark_dates(self, *, since_bad: bool, until_bad: bool) -> None:
@@ -1248,6 +1247,10 @@ class WavelogSection:
 
     def set_warning(self, text: str, *, error: bool = False) -> None:
         self.warning_var.set(text)
+        if text:
+            self.warning_label.grid()
+        else:
+            self.warning_label.grid_remove()
         self.warning_label.configure(style="Danger.TLabel" if error else "Warning.TLabel")
 
     def set_stations(self, stations, selected_id: int = 0) -> None:

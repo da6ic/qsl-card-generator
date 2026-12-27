@@ -23,6 +23,7 @@ Mixins kommen nur über `_messagebox`/`_confirm`/`_ask_overwrite_remarks`/
 
 from __future__ import annotations
 
+import logging
 import subprocess
 import sys
 import threading  # noqa: F401  (Tests ersetzen appmod.threading.Thread)
@@ -40,6 +41,7 @@ from qslcards.controllers.mostwanted_flow import MostWantedFlow, MostWantedPaths
 from qslcards.controllers.print_job import PrintJob
 from qslcards.controllers.session import SessionState
 from qslcards.controllers.wavelog_flow import WavelogFlow
+from qslcards.fileio import describe_os_error
 from qslcards.logbook import LogFormatError, parse_file, skips_paper_qsl
 from qslcards.lookup import DEFAULT_CACHE_PATH, lookup_calls
 from qslcards.lookup import secret as lookup_secret
@@ -139,6 +141,18 @@ WINDOW_MIN = (440, 360)
 # Auto-Sync der Config
 SAVE_DEBOUNCE_MS = 600  # Verzögerung nach der letzten Änderung vor dem Speichern
 POLL_MS = 1500  # Intervall, in dem config.yaml auf externe Änderungen geprüft wird
+
+
+logger = logging.getLogger(__name__)
+
+
+def _image_problem(exc: Exception) -> str:
+    """Kurztext für die Bildfläche; Einzelheiten stehen im Protokoll."""
+    if isinstance(exc, FileNotFoundError):
+        return "Bild nicht gefunden"
+    if isinstance(exc, PermissionError):
+        return "Bild: keine Zugriffsrechte"
+    return "Kein lesbares Bild"
 
 
 def _mostwanted_paths() -> MostWantedPaths:
@@ -343,16 +357,16 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         # beim Verkleinern stehen bleiben und nur die Seite darüber schrumpft.
         self.status = StatusBar(self)
         self.status.frame.pack(side="bottom", fill="x")
-        ttk.Separator(self, orient="horizontal").pack(side="bottom", fill="x")
+        theme.rule(self).pack(side="bottom", fill="x")
 
         # Die Seiten liegen in einem scrollbaren Container; der Assistent packt
         # immer nur die aktuelle hinein.
         self.body = ScrollableFrame(self)
         self.wizard = Wizard(self, WIZARD_STEPS, self.body.inner)
         self.wizard.nav.pack(side="bottom", fill="x")
-        ttk.Separator(self, orient="horizontal").pack(side="bottom", fill="x")
+        theme.rule(self).pack(side="bottom", fill="x")
         self.wizard.head.pack(side="top", fill="x")
-        ttk.Separator(self, orient="horizontal").pack(side="top", fill="x")
+        theme.rule(self).pack(side="top", fill="x")
         self.body.outer.pack(fill="both", expand=True)
         # Fußnote zum Stern: gilt für alle Seiten -> in der Navigationsleiste.
         self.required_legend = required_legend(self.wizard.nav)
@@ -673,7 +687,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         try:
             self._config_file.save(config)
         except OSError as exc:
-            self.status.set(f"Speichern fehlgeschlagen: {exc}", "error")
+            self.status.set(f"Speichern fehlgeschlagen: {describe_os_error(exc)}", "error")
             return False
         self.base_config = config
         return True
@@ -747,8 +761,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         try:
             qsos = parse_file(path)
         except OSError as exc:
-            messagebox.showerror("Fehler", f"Logbuch nicht lesbar:\n{exc}")
-            self.status.set(f"Logbuch nicht lesbar: {exc}", "error")
+            messagebox.showerror("Fehler", f"Logbuch nicht lesbar:\n{describe_os_error(exc)}")
+            self.status.set(f"Logbuch nicht lesbar: {describe_os_error(exc)}", "error")
             return
         except LogFormatError as exc:
             # Getrennt von OSError: „Datei fehlt/keine Rechte" und „Inhalt passt
@@ -816,7 +830,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
                 # Gedreht wie auf der Karte (siehe `layout_front.upright_image`).
                 self._thumb = ImageTk.PhotoImage(ImageOps.exif_transpose(img))
         except (OSError, ValueError, Image.DecompressionBombError) as exc:
-            self.image_section.thumb_label.config(text=f"(Bild-Fehler: {exc})", image="")
+            self.image_section.thumb_label.config(text=_image_problem(exc), image="")
+            logger.warning("Bildvorschau %s: %s", path, exc)
             self._thumb = None
             return
         self.image_section.thumb_label.config(image=self._thumb, text="")
