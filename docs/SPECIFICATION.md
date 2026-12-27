@@ -35,8 +35,9 @@ Die Abschnitte (top → bottom) liegen in `gui/sections.py`:
    am Inhalt erkannt (§4.6), die Endung ist nur ein Filter im Dateidialog. Nach
    dem Laden: Anzahl gelesener QSOs. Ohne geladenes Log wird das Pfadfeld
    markiert (§2.4).
-2. **Frontbild** (Pflicht, `*` im Titel): `Bild wählen…` (png/jpg/jpeg/webp),
-   kleine Vorschau (Thumbnail). Fehlt das Bild, ist der **Rahmen des
+2. **Frontbild** (Pflicht, `*` im Titel): `Bild wählen…` (png/jpg/jpeg/webp)
+   oder die Datei auf den Abschnitt ziehen (`gui/filedrop.py`; Unlesbares wird
+   gemeldet und ersetzt das bisherige Bild nicht), kleine Vorschau (Thumbnail). Fehlt das Bild, ist der **Rahmen des
    Vorschaufeldes** die Markierung — ein Eingabefeld gibt es hier nicht.
 3. **Absender**: Eingabefelder für Call, Name, Straße, PLZ, Ort, Land, Locator,
    DOK, CQ-Zone (WAZ), ITU; davon sind **Rufzeichen, Name, Locator, DOK, CQ-Zone
@@ -181,9 +182,10 @@ Die Abschnitte (top → bottom) liegen in `gui/sections.py`:
    vom Nutzer wieder entfernt.
 11. **Ausgabe**: **über** der Zielwahl die Checkbox „Adress-/Label-Export
    erzeugen" (`lookup.address_export`, §7) — sie steht hier, weil die CSV beim
-   Erzeugen entsteht und neben der gewählten PDF landet; darunter Zielpfad,
-   Button `PDF erzeugen` (Primärbutton,
-   `Accent.TButton`) und Fortschrittsbalken (`ttk.Progressbar`). Die Statuszeile
+   Erzeugen entsteht und neben der gewählten PDF landet; darunter Zielpfad
+   und Fortschrittsbalken (`ttk.Progressbar`). Der Button `PDF erzeugen`
+   (Primärbutton, `Accent.TButton`) steht unten rechts in der Navigationsleiste,
+   an der Stelle von „Weiter" (`Wizard.finish_btn`). Die Statuszeile
    steht **nicht** mehr hier, sondern in der Fußleiste (§2.3). `PDF erzeugen` ist
    **deaktiviert**, solange der Lookup nach dem Log-Laden oder der Abruf der
    Most-Wanted-Daten (Abschnitt 7) noch läuft, und wird erst danach wieder aktiv

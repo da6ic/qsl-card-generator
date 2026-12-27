@@ -43,11 +43,17 @@ def test_jumping_ahead_stops_at_the_first_unfinished_step(app, tmp_path):  # noq
     assert "Pflichtfelder" in app.wizard.hint_var.get()
 
 
-def test_last_step_has_no_next_button(app):  # noqa: F811
-    app.wizard.go(appmod.STEP_PRINT, check=False)
-    assert not app.wizard.next_btn.winfo_manager()
-    app.wizard.back()
-    assert app.wizard.next_btn.winfo_manager()
+def test_last_step_shows_generate_where_next_was(app):  # noqa: F811
+    wizard = app.wizard
+    place = {k: wizard.next_btn.grid_info()[k] for k in ("in", "row", "column", "sticky")}
+    assert not wizard.finish_btn.winfo_manager()
+    wizard.go(appmod.STEP_PRINT, check=False)
+    assert not wizard.next_btn.winfo_manager()
+    assert {k: wizard.finish_btn.grid_info()[k] for k in place} == place
+    assert wizard.finish_btn.cget("text") == "PDF erzeugen"
+    wizard.back()
+    assert wizard.next_btn.winfo_manager()
+    assert not wizard.finish_btn.winfo_manager()
 
 
 def test_source_switch_shows_only_the_matching_section(app):  # noqa: F811

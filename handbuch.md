@@ -188,7 +188,8 @@ verlangte Zeit ab und macht dann weiter.
 
 Der API-Key wird **nicht** in die `config.yaml` geschrieben. Mit **Im
 Schlüsselbund merken** legt das Programm ihn im Schlüsselbund deines Systems ab
-(Windows: Anmeldeinformationsverwaltung, macOS: Schlüsselbund). Ist dort nichts
+(Windows: Anmeldeinformationsverwaltung, macOS: Schlüsselbund, Linux: z. B. der
+GNOME-Schlüsselbund). Nimmst du den Haken weg, wird er dort gelöscht. Ist nichts
 verfügbar, ist das Kästchen ausgegraut und du trägst den Key bei jedem Start neu
 ein.
 
@@ -196,6 +197,10 @@ ein.
 
 Ein Bild, das auf **allen** Karten vorne erscheint — unterschiedliche Motive je
 Karte sind nicht vorgesehen.
+
+Wähle es mit **Bild wählen…** oder zieh die Datei aus dem Dateimanager auf den
+Bereich **Frontbild**. Ist die abgelegte Datei kein lesbares Bild, sagt das die
+Statuszeile, und das bisherige Bild bleibt.
 
 Unterstützt werden die Bildformate **PNG, JPG/JPEG und WEBP**. Klappt das
 Einlesen nicht, steht im Vorschaufeld ein Hinweis statt des Bildes.
@@ -538,8 +543,8 @@ die Karte ein zweites Mal und die eingestellten Ränder stimmen nicht mehr.
 ## 11. Ausgabe {#abschnitt-11}
 
 Mit **Ziel…** wählst du, wohin die PDF geschrieben wird; voreingestellt ist
-`qsl_karten.pdf` in deinem Dokumentenordner. Dann **PDF erzeugen** — der Balken
-zeigt den Fortschritt.
+`qsl_karten.pdf` in deinem Dokumentenordner. Dann unten rechts **PDF erzeugen** —
+der Balken zeigt den Fortschritt.
 
 Die Checkbox **Adress-/Label-Export erzeugen** darüber legt zusätzlich eine
 CSV-Datei mit den Anschriften an, die der Lookup gefunden hat

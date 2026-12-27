@@ -16,6 +16,7 @@ dependencies = [
     "requests>=2.31",   # HamQTH-/QRZ-XML-API
     "pyyaml>=6.0",      # config.yaml lesen/schreiben
     "keyring>=24.0",    # Wavelog-API-Key im Schlüsselbund des Systems (optional nutzbar)
+    "tkinterdnd2>=0.7", # Frontbild per Drag & Drop (tkdnd für Tk 8.6 und 9)
 ]
 
 [project.optional-dependencies]

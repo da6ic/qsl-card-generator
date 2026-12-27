@@ -185,7 +185,7 @@ def test_auto_lookup_fills_via_and_manager(app, tmp_path):
     assert rows["DL3CC"]["print"] == "Nein"
     assert {c.recipient_call for c in app.preview.included_cards()} == {"DL1AA", "DL2BB"}
     # „PDF erzeugen" nach dem Lookup wieder aktiv.
-    assert str(app.output_section.generate_btn["state"]) == "normal"
+    assert str(app.wizard.finish_btn["state"]) == "normal"
 
 
 def _load_with_rejected_login(app, tmp_path, provider="HamQTH", message="Wrong user name or pass"):
@@ -311,7 +311,7 @@ def test_without_credentials_all_default_via(app, tmp_path):
     _load(app, tmp_path)
     rows = _row_map(app)
     assert all(rows[c]["via"] == "Büro" for c in ("DL1AA", "DL2BB", "DL3CC"))
-    assert str(app.output_section.generate_btn["state"]) == "normal"
+    assert str(app.wizard.finish_btn["state"]) == "normal"
 
 
 def test_priority_change_toggles_print_without_removing_rows(app, tmp_path):
@@ -517,7 +517,7 @@ def test_theme_applied_on_start(app):
     assert style.theme_use() == "clam"
     assert style.lookup("Accent.TButton", "background") == app.palette.accent
     # Der Erzeugen-Button ist der Primärbutton.
-    assert str(app.output_section.generate_btn.cget("style")) == "Accent.TButton"
+    assert str(app.wizard.finish_btn.cget("style")) == "Accent.TButton"
 
 
 def test_remarks_counter_follows_input(app):
@@ -852,9 +852,9 @@ def test_menu_generate_entry_follows_button_state(app, tmp_path):
     running = mock.PropertyMock(return_value=True)
     with mock.patch.object(appmod.LookupRunner, "running", running):
         app._update_generate_state()
-        assert str(app.output_section.generate_btn["state"]) == "disabled"
+        assert str(app.wizard.finish_btn["state"]) == "disabled"
     app._update_generate_state()
-    assert str(app.output_section.generate_btn["state"]) == "normal"
+    assert str(app.wizard.finish_btn["state"]) == "normal"
 
 
 def test_open_recent_log_loads_it(app, tmp_path):
@@ -1175,7 +1175,7 @@ def test_typed_image_path_shows_thumbnail(app, tmp_path):
 
     app.image_section.path_var.set("")
     app._on_image_entry_commit()
-    assert str(app.image_section.thumb_label.cget("text")) == "keine Vorschau"
+    assert str(app.image_section.thumb_label.cget("text")) == app.image_section.empty_text
 
 
 def test_done_message_keeps_file_names_whole():
@@ -1383,7 +1383,7 @@ def test_generate_waits_for_the_mostwanted_list(app, tmp_path):
     _load(app, tmp_path, log=MW_ADIF)
     app._mostwanted_running = True
     app._update_generate_state()
-    assert str(app.output_section.generate_btn.cget("state")) == "disabled"
+    assert str(app.wizard.finish_btn.cget("state")) == "disabled"
     with (
         mock.patch.object(appmod, "messagebox") as box,
         mock.patch.object(appmod, "generate") as gen,
@@ -1685,3 +1685,36 @@ def test_ctrl_a_selects_all(app):
     entry.event_generate("<Control-a>")
     app.update()
     assert entry.selection_present() and entry.selection_get() == "Max Muster"
+
+
+def test_dropped_image_becomes_the_front_image(app, tmp_path):
+    from PIL import Image
+
+    text = tmp_path / "log.txt"
+    text.write_text("kein Bild", encoding="utf-8")
+    picture = tmp_path / "mein Bild ä.png"
+    Image.new("RGB", (60, 40), "red").save(picture)
+    app._on_image_drop([str(text), str(picture)])
+    assert app.image_section.path_var.get() == str(picture)
+    assert app._thumb is not None
+    assert app.status.level == "ok"
+
+    # Etwas Unlesbares ersetzt das gültige Bild nicht.
+    app._on_image_drop([str(text)])
+    assert app.image_section.path_var.get() == str(picture)
+    assert app.status.level == "error"
+
+
+def test_image_section_is_a_drop_target(app):
+    pytest.importorskip("tkinterdnd2")
+    assert app.image_section.empty_text == "Bild hierher ziehen"
+    assert app.image_section.frame.dnd_bind("<<Drop>>")
+
+
+def test_program_works_without_drag_and_drop(app, monkeypatch):
+    import sys
+
+    from qslcards.gui import filedrop
+
+    monkeypatch.setitem(sys.modules, "tkinterdnd2", None)
+    assert filedrop.accept_files(app.image_section.frame, lambda _paths: None) is False

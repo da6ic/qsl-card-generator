@@ -50,7 +50,7 @@ class PrintMixin:
 
     def _update_generate_state(self) -> None:
         busy = self._lookup_running or self._mostwanted_running or self._generating
-        self.output_section.generate_btn.config(state="disabled" if busy else "normal")
+        self.wizard.finish_btn.config(state="disabled" if busy else "normal")
         self.menubar.set_generate_enabled(not busy)
 
     def _check_required(self) -> tuple[list[str], int]:

@@ -22,6 +22,7 @@ from qslcards.lookup import (
 )
 from qslcards.pdf.geometry import PRINT_MARGIN_MAX, SHEET_MODE_A4_4UP, SHEET_MODE_SINGLE
 
+from .filedrop import accept_files
 from .icon_canvas import icon_canvas
 from .responsive import Columns, Flow, wrap_button_text, wrap_label
 from .theme import GAP_COL, GAP_ROW, PAD_INNER, Palette, rule
@@ -386,6 +387,7 @@ class ImageSection:
     def __init__(self, parent: tk.Misc) -> None:
         self.frame = required_section(parent, "Frontbild")
         self.path_var = tk.StringVar()
+        self.empty_text = "keine Vorschau"
 
         self.choose_btn = ttk.Button(self.frame, text="Bild wählen…")
         self.choose_btn.grid(row=0, column=0, pady=GAP_ROW, sticky="w")
@@ -396,11 +398,17 @@ class ImageSection:
         # Vorschaufeld füllt den restlichen Platz; das Thumbnail (feste Größe,
         # PhotoImage in app.py gesetzt/gehalten) wird darin zentriert.
         self.thumb_label = ttk.Label(
-            self.frame, text="keine Vorschau", anchor="center", style="Thumb.TLabel"
+            self.frame, text=self.empty_text, anchor="center", style="Thumb.TLabel"
         )
         self.thumb_label.grid(row=1, column=0, columnspan=2, pady=(GAP_ROW, 0), sticky="nsew")
         self.frame.columnconfigure(1, weight=1)
         self.frame.rowconfigure(1, weight=1)
+
+    def enable_drop(self, on_drop: Callable[[list[str]], None]) -> None:
+        """Bilddateien dürfen auf den ganzen Abschnitt gezogen werden."""
+        if accept_files(self.frame, on_drop):
+            self.empty_text = "Bild hierher ziehen"
+            self.thumb_label.configure(text=self.empty_text)
 
     def set_missing(self, missing: bool) -> None:
         """Markiert das fehlende Frontbild (roter Rahmen) bzw. hebt sie auf."""
@@ -1017,7 +1025,8 @@ DEFAULT_OUTPUT_NAME = "qsl_karten.pdf"
 
 
 class OutputSection:
-    """11. Ausgabe. Der Status steht in der Fußzeile (`StatusBar`).
+    """11. Ausgabe. Der Status steht in der Fußzeile (`StatusBar`), „PDF
+    erzeugen" unten rechts in der Navigationsleiste (`Wizard.finish_btn`).
 
     Der **Adress-/Label-Export** steht hier (über der Zielwahl) und nicht mehr
     bei den Lookups: die CSV entsteht erst beim Erzeugen und landet neben der
@@ -1038,18 +1047,16 @@ class OutputSection:
             text="Adress-/Label-Export erzeugen",
             variable=self.address_export,
         )
-        self.address_export_check.grid(row=0, column=0, columnspan=3, pady=GAP_ROW, sticky="w")
+        self.address_export_check.grid(row=0, column=0, columnspan=2, pady=GAP_ROW, sticky="w")
 
         self.browse_btn = ttk.Button(self.frame, text="Ziel…")
         self.browse_btn.grid(row=1, column=0, pady=GAP_ROW, sticky="w")
         ttk.Entry(self.frame, textvariable=self.output_var, width=40).grid(
-            row=1, column=1, padx=GAP_COL, pady=GAP_ROW, sticky="we"
+            row=1, column=1, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="we"
         )
-        self.generate_btn = ttk.Button(self.frame, text="PDF erzeugen", style="Accent.TButton")
-        self.generate_btn.grid(row=1, column=2, pady=GAP_ROW)
 
         self.progress = ttk.Progressbar(self.frame, mode="determinate")
-        self.progress.grid(row=2, column=0, columnspan=3, pady=(GAP_ROW, 0), sticky="we")
+        self.progress.grid(row=2, column=0, columnspan=2, pady=(GAP_ROW, 0), sticky="we")
         self.frame.columnconfigure(1, weight=1)
 
 

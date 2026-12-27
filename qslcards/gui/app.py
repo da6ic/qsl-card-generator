@@ -514,8 +514,9 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.file_section.load_btn.config(command=self._load_log)
         self.image_section.choose_btn.config(command=self._choose_image)
         self.image_section.path_entry.bind("<FocusOut>", self._on_image_entry_commit)
+        self.image_section.enable_drop(self._on_image_drop)
         self.output_section.browse_btn.config(command=self._browse_output)
-        self.output_section.generate_btn.config(command=self._on_generate)
+        self.wizard.set_finish("PDF erzeugen", self._on_generate)
         self.source_section.kind.trace_add(
             "write", lambda *_a: self._show_source(self.source_section.kind.get())
         )
@@ -803,6 +804,27 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self.image_section.set_missing(False)  # Markierung eines Druckversuchs weg
         self._remember_recent("images", path)
 
+    def _on_image_drop(self, paths: list[str]) -> None:
+        """Auf den Abschnitt gezogene Dateien: das erste lesbare Bild gilt.
+
+        Ist keines dabei, bleibt das bisherige Frontbild stehen.
+        """
+        problem = "Kein lesbares Bild"
+        for path in paths:
+            try:
+                with Image.open(path) as img:
+                    img.verify()
+            except Exception as exc:  # noqa: BLE001 - Pillow wirft je Format anderes
+                problem = _image_problem(exc)
+                logger.warning("Abgelegte Datei %s: %s", path, exc)
+                continue
+            self._set_image(path)
+            self.wizard.refresh_problem()
+            self.status.set(f"Frontbild: {Path(path).name}", "ok")
+            return
+        names = ", ".join(Path(path).name for path in paths)
+        self.status.set(f"{problem}: {names}" if names else problem, "error")
+
     def _on_image_entry_commit(self, _event: object = None) -> None:
         """Von Hand getippter Bildpfad: Vorschau wie nach „Bild wählen…".
 
@@ -815,7 +837,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         if not path:
             self._thumb = None
             self._thumb_path = ""
-            self.image_section.thumb_label.config(text="keine Vorschau", image="")
+            self.image_section.thumb_label.config(text=self.image_section.empty_text, image="")
             return
         self._update_thumbnail(path)
         if self._thumb is not None:

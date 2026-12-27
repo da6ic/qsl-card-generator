@@ -44,6 +44,7 @@ Cabrillo) automatisch **QSL-Karten** erzeugt und als **eine große PDF** ausgibt
 |--------------------|-------------------------------|----------------------------------------------|
 | Sprache            | Python **3.11+**              | `tomllib`, moderne Typing-Syntax             |
 | GUI                | **Tkinter** (stdlib)          | vorgegeben, keine Extra-Abhängigkeit         |
+| Drag & Drop        | **tkinterdnd2** (tkdnd)       | Tk kann es selbst nicht; fehlt es, läuft alles andere weiter |
 | PDF                | **ReportLab**                 | präzise mm-genaue Positionierung, A6, Tabellen |
 | Bilder             | **Pillow**                    | Skalierung/Format des Frontbilds             |
 | HTTP/Lookups       | **requests**                  | HamQTH-/QRZ-XML-API                           |
@@ -123,6 +124,7 @@ qslcards/
     config_form.py        # Eingabefelder <-> AppConfig (apply/gather/watched_vars)
     steps.py              # Schritte des Assistenten + SECTION_STEP
     wizard.py             # Schritt-Assistent (Kopfleiste, Seiten, Navigation)
+    filedrop.py           # Dateien per Drag & Drop annehmen (tkinterdnd2, optional)
     desktop.py            # Datei öffnen/zeigen, Programm-Icons
     scrollframe.py        # scrollbare Seite; set_fill() für die Vorschau
     responsive.py         # Anpassung an die Fenstergröße: umbrechen, umfließen, stapeln
@@ -1379,6 +1381,19 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   bevor `tk_xft.sh` das Tk tauscht. Der Release-Workflow ruft danach
   `build_app.package_tar` erneut auf. Prüfen: `strings …/libtcl9tk9.0.so | grep -ci xft`
   (ohne Xft: 1 Treffer, mit: ~30).
+
+**Drag & Drop und Abschlussknopf (2026-12-27, Wunsch von Meister)**
+- „PDF erzeugen" ist `Wizard.finish_btn` in der Navigationsleiste, in derselben
+  Zelle wie „Weiter". Ein eigener Knopf, weil `_update_generate_state` ihn sperrt.
+- Ablageziel ist der ganze Abschnitt „Frontbild"; tkdnd sucht von der Mausposition
+  aus nach oben. `accept_files` ruft die Anwendung erst per `after_idle` auf, der
+  Dateimanager wartet sonst auf die Antwort.
+- Der PyInstaller-Hook kommt mit dem Paket, die Spec braucht keinen Eintrag. Neue
+  Abhängigkeiten müssen auch in `packaging/requirements-lock.txt`: der
+  Release-Build installiert mit `--no-deps`, sonst fehlt Drag & Drop dort still.
+- **Testen nicht mit tkdnd als Quelle**: im Versuch kamen beim Empfänger leere
+  Daten an. Eine eigene XDND-Quelle (python-xlib, `text/uri-list` mit kodierten
+  `file://`-Adressen, wie ein Dateimanager) funktioniert.
 
 **Workflow-Konventionen**
 - Gearbeitet wird auf GitHub: Branch von `main`, dann Pull Request.

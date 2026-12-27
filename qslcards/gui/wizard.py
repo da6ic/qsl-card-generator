@@ -8,7 +8,7 @@ Aufbau des Fensters (von oben nach unten):
 * **Seite** — Titel, ein Satz, was hier zu tun ist, und die Abschnitte dieses
   Schritts. Die Seite liegt in einem scrollbaren Bereich (kleine Fenster).
 * **Navigationsleiste** — „Zurück", ein Hinweis, warum es (noch) nicht
-  weitergeht, und „Weiter".
+  weitergeht, und „Weiter" (auf der letzten Seite die Abschlussaktion).
 
 Der Assistent kennt keine Fachlogik. `app.py` hängt zwei Rückrufe ein:
 `can_leave(index) -> str | None` (Fehlertext oder None) und
@@ -74,7 +74,6 @@ class Wizard:
         self.on_enter: Callable[[int], None] = lambda _i: None
         self.on_leave: Callable[[int], None] = lambda _i: None
         self.on_blocked: Callable[[int], None] = lambda _i: None
-        self.on_finish: Callable[[], None] | None = None
 
         # --- Kopfleiste
         self.head = ttk.Frame(root, style="WizardHead.TFrame", padding=(PAD_SECTION * 2, 10))
@@ -108,6 +107,9 @@ class Wizard:
             self.nav, text="Weiter  ▶", style="Accent.TButton", command=self.next
         )
         self.next_btn.grid(row=1, column=3, sticky="e")
+        # Letzter Schritt: an derselben Stelle die Abschlussaktion. Ein eigener
+        # Knopf, weil app.py ihn während Lookup und Druck sperrt.
+        self.finish_btn = ttk.Button(self.nav, style="Accent.TButton")
         self.nav.columnconfigure(2, weight=1)
         self.hint_var = tk.StringVar()
         self._blocked = False  # der Hinweis stammt von einem gesperrten „Weiter"
@@ -130,6 +132,10 @@ class Wizard:
             page.content = content  # type: ignore[attr-defined]
             self.pages.append(page)
         self._render()
+
+    def set_finish(self, text: str, command: Callable[[], None]) -> None:
+        """Abschlussaktion des letzten Schritts (statt „Weiter")."""
+        self.finish_btn.configure(text=text, command=command)
 
     # ------------------------------------------------- Anpassung ans Fenster
     def set_legend(self, legend: tk.Misc) -> None:
@@ -174,7 +180,8 @@ class Wizard:
         if width <= 1:
             return
         label.configure(wraplength=0)
-        used = [self.back_btn, self.next_btn, *([self.legend] if self.legend else [])]
+        forward = self.finish_btn if self.is_last else self.next_btn
+        used = [self.back_btn, forward, *([self.legend] if self.legend else [])]
         free = width - sum(w.winfo_reqwidth() for w in used) - PAD_SECTION * 2 - GAP_COL * 4
         if label.winfo_reqwidth() <= free:
             label.grid(
@@ -194,11 +201,8 @@ class Wizard:
 
     # --------------------------------------------------------- Navigation
     def next(self) -> None:
-        if self.is_last:
-            if self.on_finish is not None:
-                self.on_finish()
-            return
-        self.go(self.index + 1)
+        if not self.is_last:
+            self.go(self.index + 1)
 
     def back(self) -> None:
         if self.index > 0:
@@ -269,8 +273,10 @@ class Wizard:
         self.count_var.set(f"SCHRITT {self.index + 1}/{len(self.steps)}")
         self.back_btn.configure(state="normal" if self.index > 0 else "disabled")
         if self.is_last:
-            self.next_btn.grid_remove()  # auf der letzten Seite: „PDF erzeugen" im Inhalt
-        elif not self.next_btn.winfo_manager():
+            self.next_btn.grid_remove()
+            self.finish_btn.grid(row=1, column=3, sticky="e")
+        else:
+            self.finish_btn.grid_remove()
             self.next_btn.grid()
         nxt = self.steps[self.index + 1].title if not self.is_last else ""
         self.next_btn.configure(text=f"Weiter: {nxt}  ▶" if nxt else "Weiter  ▶")

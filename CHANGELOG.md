@@ -5,6 +5,10 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Frontbild per Drag & Drop**: die Bilddatei einfach auf den Bereich „Frontbild"
+  ziehen. Was kein lesbares Bild ist, wird gemeldet und ersetzt das bisherige nicht.
+
 ### Behoben
 - **Abgebrochener Lookup**: nicht mehr abgefragte Stationen standen still auf
   „Büro, Drucken: Ja". Jetzt zeigen sie Via „offen" und werden erst gedruckt,
@@ -57,6 +61,8 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
 - Eine zu lang eingefügte Bemerkung wird auf 80 Zeichen gekürzt statt verworfen.
 
 ### Geändert
+- **„PDF erzeugen" steht im letzten Schritt unten rechts**, an derselben Stelle wie
+  sonst „Weiter".
 - **Die Oberfläche passt sich der Fenstergröße an**: Texte brechen um, Blöcke
   rutschen bei wenig Breite untereinander, die Vorschautabelle bekommt bei Bedarf
   einen waagerechten Scrollbalken. Das Fenster lässt sich bis 440 × 360
