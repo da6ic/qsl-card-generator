@@ -10,7 +10,9 @@ from test_gui import _load, app  # noqa: F401  (Fixture)
 
 from qslcards.controllers.lookup_runner import LookupOutcome
 from qslcards.gui import app as appmod
-from qslcards.wavelog import WavelogStation, qso_from_json
+from qslcards.gui.app_wavelog import mark_duration_note
+from qslcards.wavelog import WavelogError, WavelogStation, qso_from_json
+from qslcards.wavelog.sent_store import SentStoreError
 
 
 def _visible_pages(app):  # noqa: F811
@@ -354,3 +356,49 @@ def test_cancelled_lookup_leaves_missing_stations_open(app, tmp_path):  # noqa: 
     app._lookups_done(LookupOutcome(2, {"JA1XYZ": None}))
     assert len(app.preview.included_cards()) == 2
     assert not any(c.lookup_open for c in app.preview.all_cards())
+
+
+# -- Zweite Bewertung B.6/B.8: Markieren mit Fehlern -------------------------
+
+
+def _loaded_wavelog(app):  # noqa: F811
+    second = qso_from_json(
+        {"id": 12, "call": "DL1ABC", "qso_date": "2026-10-21 09:00:00", "qsl_sent": "N"}
+    )
+    app.source_section.kind.set("wavelog")
+    app.wavelog_section.url.set("https://log.example.org")
+    app._wavelog_qsos_done(WavelogStation(1, "Home", "DL0QSL"), [*_wavelog_qsos(), second], None)
+    app._pending_marks = app._marks_for(app.preview.included_cards())
+
+
+def test_partly_failed_marking_keeps_the_rest_pending(app):  # noqa: F811
+    _loaded_wavelog(app)
+    app._wavelog_mark_done((["10"], ["QSO 12: Wavelog meldet Fehler 500."]), None)
+    assert [q.call for q in app.qsos] == ["DL1ABC"]
+    assert [m.qso_id for m in app._pending_marks] == ["12"]
+    assert "Fehler 500" in app.wavelog_mark_section.summary.get("1.0", "end")
+    assert str(app.wavelog_mark_section.mark_now_btn.cget("state")) == "normal"
+
+
+def test_unsaved_sent_list_is_reported_but_qsos_count_as_sent(app):  # noqa: F811
+    _loaded_wavelog(app)
+    with (
+        mock.patch.object(app._wavelog, "record_marked", side_effect=SentStoreError("kaputt")),
+        mock.patch.object(appmod, "messagebox") as box,
+    ):
+        app._wavelog_mark_done((["10", "12"], []), None)
+    box.showwarning.assert_called_once()
+    assert "kaputt" in box.showwarning.call_args.args[1]
+    assert app.qsos == [] and app._pending_marks == []
+
+
+def test_failed_marking_changes_nothing(app):  # noqa: F811
+    _loaded_wavelog(app)
+    app._wavelog_mark_done(None, WavelogError("Keine Verbindung"))
+    assert len(app.qsos) == 2 and len(app._pending_marks) == 2
+
+
+def test_duration_note_only_for_many_qsos():
+    assert mark_duration_note(3) == ""
+    assert "30 s" in mark_duration_note(60)
+    assert "4 min" in mark_duration_note(500)

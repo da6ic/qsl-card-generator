@@ -15,7 +15,17 @@ from qslcards.controllers.session import marks_for_cards
 from qslcards.controllers.wavelog_flow import missing_status_warning
 from qslcards.wavelog import secret as wavelog_secret
 from qslcards.wavelog import sent_store
-from qslcards.wavelog.client import insecure_url_warning, validate_date
+from qslcards.wavelog.client import MARK_INTERVAL_S, insecure_url_warning, validate_date
+
+
+def mark_duration_note(count: int) -> str:
+    """Hinweis zur Dauer: mit Abstand zwischen den Aufrufen (Rate-Limit) dauern
+    viele QSOs Minuten — sonst schließt jemand das Programm vorher."""
+    seconds = count * MARK_INTERVAL_S
+    if seconds < 10:
+        return ""
+    duration = f"{round(seconds / 60)} min" if seconds >= 90 else f"{round(seconds)} s"
+    return f"\n\nDas dauert mindestens {duration}; das Programm so lange offen lassen."
 
 
 class WavelogMixin:
@@ -212,7 +222,8 @@ class WavelogMixin:
             self,
             "In Wavelog markieren",
             f"{len(self._pending_marks)} QSO(s) in Wavelog als „Papier-QSL gesendet“ "
-            "markieren?\n\nNur bestätigen, wenn die Karten wirklich verschickt werden.",
+            "markieren?\n\nNur bestätigen, wenn die Karten wirklich verschickt werden."
+            f"{mark_duration_note(len(self._pending_marks))}",
             ok_label="Markieren",
         ):
             self._wavelog_mark_pending()

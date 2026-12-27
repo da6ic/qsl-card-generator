@@ -173,8 +173,12 @@ def _freq_mhz(value: Any) -> str | None:
         return None
     if hz <= 0:
         return None
-    if hz < 1_000_000:  # sieht schon nach MHz/kHz aus -> unverändert
+    if hz < 1_000:  # steht schon in MHz da -> unverändert
         return _text(value)
+    if hz < 100_000:
+        # Weder Hz (unter dem 2200-m-Band) noch eindeutig: 14074 wären kHz, 10368
+        # MHz (3 cm). Nichts Falsches drucken; die Karte nimmt dann das Band.
+        return None
     return f"{hz / 1_000_000:.6f}".rstrip("0").rstrip(".")
 
 
@@ -213,7 +217,7 @@ def qso_from_json(item: dict[str, Any]) -> QSO | None:
     )
 
 
-def reports_qsl_sent(qsos: list[QSO]) -> bool:
+def reports_qsl_sent(qsos: Iterable[QSO]) -> bool:
     """Liefert diese Wavelog-Instanz den Versandstatus überhaupt mit?"""
     return any("qsl_sent" in q.raw for q in qsos)
 
@@ -484,14 +488,14 @@ def _retry_after(response) -> float:
         details = (error.get("details") if isinstance(error, dict) else None) or body.get("details")
         if isinstance(details, dict):
             try:
-                seconds = float(details.get("retry_after"))
-            except (TypeError, ValueError):
+                seconds = float(details["retry_after"])
+            except (KeyError, TypeError, ValueError):
                 seconds = None
     if seconds is None:
         headers = getattr(response, "headers", None) or {}
         try:
-            seconds = float(headers.get("Retry-After"))
-        except (TypeError, ValueError):
+            seconds = float(headers["Retry-After"])
+        except (KeyError, TypeError, ValueError):
             seconds = None
     if seconds is None or seconds <= 0:
         seconds = DEFAULT_RETRY_WAIT_S

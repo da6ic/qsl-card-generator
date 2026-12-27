@@ -85,7 +85,8 @@ def split_already_sent(
     qsos: Iterable[QSO], is_sent: Callable[[QSO], bool]
 ) -> tuple[list[QSO], list[QSO]]:
     """(offen, schon gesendet) — Reihenfolge bleibt erhalten."""
-    open_, sent = [], []
+    open_: list[QSO] = []
+    sent: list[QSO] = []
     for qso in qsos:
         (sent if is_sent(qso) else open_).append(qso)
     return open_, sent

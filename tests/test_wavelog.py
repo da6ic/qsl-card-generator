@@ -324,3 +324,21 @@ def test_keyring_entry_uses_the_normalized_address(monkeypatch):
     assert secret.load_key("old.example.com") == "wl2_old"
     secret.delete_key("old.example.com")
     assert secret.load_key("old.example.com") == ""
+
+
+@pytest.mark.parametrize(
+    ("freq", "expected"),
+    [
+        (14074000, "14.074"),
+        (472500, "0.4725"),  # 630 m in Hz
+        (136000, "0.136"),
+        ("14.074", "14.074"),  # schon MHz
+        (14074, None),  # kHz? nicht raten, die Karte nimmt das Band
+        (0, None),
+    ],
+)
+def test_frequency_units(freq, expected):
+    qso = qso_from_json(
+        {"id": 1, "call": "DL1ABC", "qso_date": "2026-10-19 14:38:00", "freq": freq}
+    )
+    assert qso.freq == expected
