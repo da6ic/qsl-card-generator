@@ -1391,7 +1391,7 @@ bleibt die Umgebung unangetastet.
 Ein Fensterprogramm hat kein `stderr` (unter Windows ist es `None`). Ohne
 Gegenmaßnahme verschwinden alle `logger.warning` spurlos und Tks
 `report_callback_exception` läuft gegen `None.write()`.
-`main._prepare_frozen_runtime` ersetzt fehlende Ströme durch Attrappen und
+`main._prepare_windowed_runtime` ersetzt fehlende Ströme durch Attrappen und
 schreibt in `paths.log_path()` (`RotatingFileHandler`, 1 MB, 2 Sicherungen).
 Menü „Hilfe ▸ Protokoll anzeigen" führt hin.
 

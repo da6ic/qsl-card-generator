@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
 
@@ -21,8 +22,13 @@ LOG_MAX_BYTES = 1_000_000
 LOG_BACKUPS = 2
 
 
-def _prepare_frozen_runtime() -> None:
-    """Macht die gebündelte Anwendung diagnosefähig.
+# Schaltet das Protokoll auch beim Start aus der Quelle ein; gesetzt vom Starter,
+# den packaging/linux/install-from-source.sh anlegt.
+LOG_ENV = "QSLCARDS_LOG"
+
+
+def _prepare_windowed_runtime() -> None:
+    """Macht eine Anwendung ohne Konsole diagnosefähig.
 
     Ein Fensterprogramm ohne Konsole hat **keine** Standardausgabe — unter
     Windows ist `sys.stderr` sogar `None`. Zwei Folgen, beide unangenehm:
@@ -59,7 +65,9 @@ def main() -> None:
     if paths.is_frozen():
         # Erst den Datenordner bereitstellen (dorthin geht auch das Protokoll).
         paths.ensure_data_dir()
-        _prepare_frozen_runtime()
+        _prepare_windowed_runtime()
+    elif os.environ.get(LOG_ENV):
+        _prepare_windowed_runtime()
 
     from qslcards.gui.app import App
 

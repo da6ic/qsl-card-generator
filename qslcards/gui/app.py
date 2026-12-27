@@ -882,8 +882,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         Konsole, und der Ordner liegt je nach System woanders — auf macOS in
         `~/Library`, das der Finder von Haus aus versteckt.
 
-        Geschrieben wird nur im gebündelten Betrieb (`main._prepare_frozen_runtime`);
-        aus der Quelle gestartet gehen die Meldungen aufs Terminal.
+        Geschrieben wird im gebündelten Betrieb und mit QSLCARDS_LOG
+        (`main._prepare_windowed_runtime`); sonst gehen die Meldungen aufs Terminal.
         """
         path = paths.log_path()
         if not path.exists():
