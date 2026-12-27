@@ -66,7 +66,7 @@ qslcards/
                           #   und bei QSLCARDS_LOG=1, siehe install-from-source.sh)
   paths.py                # ALLE Datei-/Verzeichnispfade (Bündel vs. Quelle)
   config.py               # Config-Dataclasses + Laden/Speichern (YAML, atomar + .bak)
-  fileio.py               # atomic_write_text (Temp-Datei + os.replace)
+  fileio.py               # atomic_write_text/_bytes, staged_output (PDF)
   redact.py               # Zugangsdaten aus Log-/Fehlertexten maskieren
   controllers/            # Abläufe OHNE Tk (testbar ohne Xvfb)
     session.py            # SessionState (QSOs/gesendete/Lookups/Markierungen)
@@ -83,6 +83,7 @@ qslcards/
   logbook/
     __init__.py           # Formaterkennung + Dispatcher (die öffentliche API)
     models.py             # QSO-Dataclass (für BEIDE Formate)
+    text.py               # Logdatei -> Text (UTF-8, Windows-1252, UTF-16)
     adif.py               # ADIF-Tokenizer + Record-Parser
     cabrillo.py           # Cabrillo-Parser (Contest-Logs)
   lookup/
@@ -1181,8 +1182,9 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   macOS **arm64 ad-hoc signiert** (nicht notarisiert — Empfänger müssen den
   Start einmal erlauben, siehe oben), Linux **Fedora, nur x86_64** (auf Apple
   Silicon deshalb `--platform linux/amd64`; ein natives aarch64-Bündel wurde
-  vom Nutzer verworfen — der übliche Fedora-PC ist x86_64). Bewusst außen
-  vor: Inno-Setup, RPM, AppImage, Notarisierung, CI, Windows-ARM64.
+  vom Nutzer verworfen — der übliche Fedora-PC ist x86_64). Zusätzlich
+  baut `release.yml` Inno-Setup-Installer, .deb, .rpm und AppImage. Bewusst außen
+  vor: Notarisierung, Windows-ARM64.
 - **Der Container-Lauf und `dist/` teilen sich einen Ordner.** `docker run` hängt
   das Repo ein, und der CMD ist `build_app.py --clean` — ein Fedora-Lauf löscht
   also ein danebenliegendes macOS-/Windows-Bündel. Vor dem Bauen `dist/` sichern.

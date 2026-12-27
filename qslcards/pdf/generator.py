@@ -29,10 +29,11 @@ from typing import TYPE_CHECKING
 from reportlab.pdfgen import canvas
 
 from qslcards.cards.builder import effective_via, regroup_card_by_remarks
+from qslcards.fileio import staged_output
 from qslcards.lookup import active_via_priority
 
 from .layout_back import draw_back
-from .layout_front import draw_front
+from .layout_front import draw_front, upright_image
 from .layout_sheet import chunk_pages, draw_page, page_size
 
 if TYPE_CHECKING:
@@ -51,8 +52,12 @@ def generate(
     front_image_path: str | Path,
     output_path: str | Path,
     progress_cb: ProgressCb | None = None,
+    warn_cb: Callable[[str], None] | None = None,
 ) -> list[Path]:
     """Erzeugt die PDF(s) je nach Druckmodus und optional den Adress-Export.
+
+    Scheitert nur der Adress-Export, bleibt die PDF gültig; `warn_cb(meldung)`
+    sagt es dem Aufrufer.
 
     Liefert die Liste der erzeugten PDF-Pfade zurück (eine im Duplex-, zwei im
     getrennten Modus), damit der Aufrufer sie z. B. öffnen kann.
@@ -63,10 +68,10 @@ def generate(
     # die Remarks auf die Karte kamen (global, Vorschau, direkte API).
     cards = [part for card in cards for part in regroup_card_by_remarks(card)]
 
-    if config.generation.print_mode == "separate":
-        outputs = _generate_separate(cards, config, front_image_path, output_path, progress_cb)
-    else:
-        outputs = _generate_duplex(cards, config, front_image_path, output_path, progress_cb)
+    separate = config.generation.print_mode == "separate"
+    build = _generate_separate if separate else _generate_duplex
+    with upright_image(front_image_path) as front:
+        outputs = build(cards, config, front, output_path, progress_cb)
 
     # Optionaler Adress-/Label-Export (nur wenn aktiviert). Fehler dabei dürfen
     # die bereits erzeugte PDF nicht entwerten -> defensiv, aber schlicht. An den
@@ -82,6 +87,8 @@ def generate(
             # geöffnet), darf das nicht als „PDF-Erzeugung fehlgeschlagen"
             # beim Anwender ankommen — loggen und weitermachen.
             logger.warning("Adress-/Label-Export fehlgeschlagen: %s", exc)
+            if warn_cb is not None:
+                warn_cb(f"Die Adressliste (CSV) konnte nicht gespeichert werden:\n{exc}")
 
     return outputs
 
@@ -123,16 +130,15 @@ def _generate_duplex(
     """
     total = len(cards)
     done = 0
-    c = canvas.Canvas(str(output_path), pagesize=page_size(config))
-
-    for page in chunk_pages(cards, config):
-        _draw_front_page(c, config, page, front_image_path)
-        _draw_back_page(c, config, page)
-        done += len(page)
-        if progress_cb is not None:
-            progress_cb(done, total)
-
-    c.save()
+    with staged_output(output_path) as tmp:
+        c = canvas.Canvas(str(tmp), pagesize=page_size(config))
+        for page in chunk_pages(cards, config):
+            _draw_front_page(c, config, page, front_image_path)
+            _draw_back_page(c, config, page)
+            done += len(page)
+            if progress_cb is not None:
+                progress_cb(done, total)
+        c.save()
     return [Path(output_path)]
 
 
@@ -154,21 +160,23 @@ def _generate_separate(
     total = 2 * len(cards)
     done = 0
 
-    cf = canvas.Canvas(str(front_path), pagesize=page_size(config))
-    for page in pages:
-        _draw_front_page(cf, config, page, front_image_path)
-        done += len(page)
-        if progress_cb is not None:
-            progress_cb(done, total)
-    cf.save()
+    # Ineinander: ersetzt wird erst, wenn beide Dateien fertig sind.
+    with staged_output(front_path) as front_tmp, staged_output(back_path) as back_tmp:
+        cf = canvas.Canvas(str(front_tmp), pagesize=page_size(config))
+        for page in pages:
+            _draw_front_page(cf, config, page, front_image_path)
+            done += len(page)
+            if progress_cb is not None:
+                progress_cb(done, total)
+        cf.save()
 
-    cb = canvas.Canvas(str(back_path), pagesize=page_size(config))
-    for page in pages:
-        _draw_back_page(cb, config, page)
-        done += len(page)
-        if progress_cb is not None:
-            progress_cb(done, total)
-    cb.save()
+        cb = canvas.Canvas(str(back_tmp), pagesize=page_size(config))
+        for page in pages:
+            _draw_back_page(cb, config, page)
+            done += len(page)
+            if progress_cb is not None:
+                progress_cb(done, total)
+        cb.save()
 
     return [front_path, back_path]
 

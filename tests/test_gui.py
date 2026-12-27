@@ -17,10 +17,12 @@ import pytest
 
 from qslcards import config as cfg
 from qslcards import mostwanted
+from qslcards.controllers.lookup_runner import LookupOutcome
 from qslcards.gui import app as appmod
 from qslcards.gui import sections
 from qslcards.lookup.base import LookupResult
 from qslcards.pdf.geometry import PRINT_MARGIN_MAX
+from qslcards.wavelog import PaperQslMark
 
 ADIF = (
     "<call:5>DL1AA<qso_date:8>20240102<time_on:4>1200<band:3>20m"
@@ -1506,3 +1508,34 @@ def test_review_step_fills_the_window_without_page_scroll(app, tmp_path):
     app.wizard.go(appmod.STEP_CARDS, check=False)
     app.update()
     assert not app.body.fill and app.body.vscroll.winfo_ismapped()
+
+
+def test_closing_saves_a_pending_change(app):
+    """Wer direkt nach der letzten Eingabe schließt, verlor sie (600 ms Verzögerung)."""
+    app.sender_section.vars["name"].set("Letzte Eingabe")
+    assert app._save_after_id is not None
+    with mock.patch.object(appmod.tk.Tk, "destroy"):  # das Fixture schließt selbst
+        app.destroy()
+    assert cfg.load(appmod.CONFIG_PATH).sender.name == "Letzte Eingabe"
+
+
+def test_marking_refuses_a_changed_wavelog_address(app):
+    """Dieselben ID-Nummern wären in einer anderen Instanz fremde QSOs."""
+    app.wavelog_section.url.set("https://a.example.org")
+    app._wavelog.prepare_load([], "https://a.example.org")
+    app._pending_marks = [PaperQslMark("1")]
+    app.wavelog_section.url.set("https://b.example.org")
+    with mock.patch.object(app, "_run_wavelog") as run:
+        app._wavelog_mark_pending()
+    run.assert_not_called()
+    assert "geändert" in app.status.status_var.get()
+
+
+def test_unreachable_provider_is_reported_and_retried(app, tmp_path):
+    _load(app, tmp_path)
+    call = app.qsos[0].call
+    app._lookups_done(LookupOutcome(1, {call: None}, unreachable=[call]))
+    assert app._lookup_unreachable == {call}
+    with mock.patch.object(app, "_start_lookups") as start:
+        app._refresh_lookups()
+    assert call in start.call_args.args[0]

@@ -15,11 +15,11 @@ hier ist „leer" ein Fehler statt eines Ergebnisses.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from pathlib import Path
 
 from qslcards.logbook import adif, cabrillo
 from qslcards.logbook.models import QSO
+from qslcards.logbook.text import read_log
 
 __all__ = [
     "qsl_already_sent",
@@ -39,11 +39,6 @@ FORMAT_ADIF = "adif"
 FORMAT_CABRILLO = "cabrillo"
 
 FORMAT_LABELS: dict[str, str] = {FORMAT_ADIF: "ADIF", FORMAT_CABRILLO: "Cabrillo"}
-
-_PARSERS: dict[str, Callable[[str], list[QSO]]] = {
-    FORMAT_ADIF: adif.parse_text,
-    FORMAT_CABRILLO: cabrillo.parse_text,
-}
 
 _START_OF_LOG_RE = re.compile(r"^\s*START-OF-LOG:", re.MULTILINE | re.IGNORECASE)
 _QSO_LINE_RE = re.compile(r"^\s*X?-?QSO:", re.MULTILINE | re.IGNORECASE)
@@ -99,8 +94,9 @@ def detect_format(text: str) -> str | None:
     return None
 
 
-def parse_text(text: str) -> list[QSO]:
-    """Erkennt das Format und liefert die QSOs. Ohne verwertbares Ergebnis:
+def parse_text(text: str, encoding: str = "utf-8") -> list[QSO]:
+    """Erkennt das Format und liefert die QSOs. `encoding` ist der Zeichensatz
+    der Datei (für die ADIF-Feldlängen). Ohne verwertbares Ergebnis:
     `LogFormatError` (die GUI unterscheidet das von `OSError`)."""
     fmt = detect_format(text)
     if fmt is None:
@@ -108,7 +104,7 @@ def parse_text(text: str) -> list[QSO]:
             "Unbekanntes Format: weder ADIF (<EOH>/<EOR>/<CALL:…>) "
             "noch Cabrillo (START-OF-LOG:/QSO:)."
         )
-    qsos = _PARSERS[fmt](text)
+    qsos = adif.parse_text(text, encoding) if fmt == FORMAT_ADIF else cabrillo.parse_text(text)
     if not qsos:
         raise LogFormatError(f"{FORMAT_LABELS[fmt]}-Datei erkannt, aber ohne verwertbare QSOs.")
     return qsos
@@ -116,5 +112,4 @@ def parse_text(text: str) -> list[QSO]:
 
 def parse_file(path: str | Path) -> list[QSO]:
     """Liest eine Logdatei (ADIF oder Cabrillo) und liefert die enthaltenen QSOs."""
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        return parse_text(fh.read())
+    return parse_text(*read_log(path))

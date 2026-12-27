@@ -36,6 +36,9 @@ MAX_RETRY_WAIT_S = 90.0
 DEFAULT_RETRY_WAIT_S = 10.0
 # Abstand zwischen zwei PATCHes beim Markieren (120/min = 0,5 s).
 MARK_INTERVAL_S = 0.5
+# Nach so vielen Netzfehlern in Folge ist die Instanz weg: abbrechen, statt für
+# jedes weitere QSO `TIMEOUT_S` zu warten.
+MAX_NETWORK_ERRORS = 3
 
 
 class WavelogError(Exception):
@@ -399,7 +402,7 @@ class WavelogClient:
                         result.append(qso)
             meta = body.get("meta") or {}
             if progress_cb is not None:
-                progress_cb(len(result), int(meta.get("total") or len(result)))
+                progress_cb(len(result), _int(meta.get("total")) or len(result))
             if not meta.get("has_more") or not items:
                 break
             total_pages = _int(meta.get("total_pages"))
@@ -441,6 +444,7 @@ class WavelogClient:
         done: list[str] = []
         errors: list[str] = []
         last = None
+        unreachable = 0
         for index, mark in enumerate(marks, start=1):
             if last is not None:
                 wait = MARK_INTERVAL_S - (self._clock() - last)
@@ -450,10 +454,15 @@ class WavelogClient:
             try:
                 self.mark_paper_sent(mark, date)
                 done.append(mark.qso_id)
+                unreachable = 0
             except WavelogError as exc:
                 errors.append(f"QSO {mark.qso_id}: {exc}")
                 if exc.auth_failed:
                     break  # Key falsch -> die übrigen scheitern genauso
+                unreachable = unreachable + 1 if exc.status is None else 0
+                if unreachable >= MAX_NETWORK_ERRORS:
+                    errors.append("Abgebrochen, Wavelog antwortet nicht mehr.")
+                    break
             if progress_cb is not None:
                 progress_cb(index, len(marks))
         return done, errors

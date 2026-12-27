@@ -25,6 +25,8 @@ class PrintJob:
         self.running = False
         # Karten des letzten gestarteten Drucks.
         self.cards: list[Card] = []
+        # Hinweise des letzten Laufs, die die PDF nicht ungültig machen.
+        self.warnings: list[str] = []
 
     def start(
         self,
@@ -39,13 +41,21 @@ class PrintJob:
         """Erzeugt die PDF(s); `on_done(pfade, fehler)` kommt im GUI-Thread.
         Via/Manager/Adresse stecken bereits in den Karten."""
         self.cards = list(cards)
+        self.warnings = []
         self.running = True
 
         def progress(done: int, total: int) -> None:
             self._schedule(on_progress, done, total)
 
         def work() -> list[str]:
-            outputs = self._generate(self.cards, config, front, output, progress_cb=progress)
+            outputs = self._generate(
+                self.cards,
+                config,
+                front,
+                output,
+                progress_cb=progress,
+                warn_cb=self.warnings.append,
+            )
             return [str(p) for p in outputs]
 
         def finish(outputs, error) -> None:

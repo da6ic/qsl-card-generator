@@ -924,6 +924,11 @@ doppelt so lange (§11 „Der Lookup ist die eigentliche Geduldsprobe").
   falschem Passwort für jede Station ein negativer Eintrag in der Datei, und
   selbst mit korrigierten Zugangsdaten fände der nächste Start nichts mehr.
   Gelesen wird weiter — alte Treffer bleiben gültig.
+- **Zweite Ausnahme:** War ein Anbieter für das Rufzeichen nicht erreichbar (Netz,
+  HTTP-Fehler, unlesbare Antwort: `last_failed`), wird für dieses Rufzeichen nichts
+  geschrieben. Ein bekannter Treffer gilt weiter, auch bei `force=True`. Gedruckt
+  wird wie bei „nicht gefunden" über `default_via`; die GUI nennt die Zahl der
+  betroffenen Stationen (`LookupOutcome.unreachable`).
 - **Ein Cache-Treffer beendet die Kette** (§6.2a wird gar nicht erst betreten).
   Wer eine Sitzung lang nur QRZ-Zugangsdaten hatte, hat damit Einträge **ohne**
   Zustellweg-Flags in der Datei; trägt er später HamQTH nach, antwortet weiter

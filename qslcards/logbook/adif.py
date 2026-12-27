@@ -1,7 +1,7 @@
 """ADIF-Tokenizer und Record-Parser.
 
 Algorithmus siehe docs/SPECIFICATION.md §4. ADIF ist byteorientiert: die Länge
-im Feld-Specifier `<NAME:LÄNGE[:TYP]>` zählt Bytes des Werts (UTF-8). Daher wird
+im Feld-Specifier `<NAME:LÄNGE[:TYP]>` zählt Bytes des Werts. Daher wird
 auf Byte-Ebene tokenisiert und der Wert anschließend dekodiert.
 """
 
@@ -10,17 +10,18 @@ from __future__ import annotations
 from pathlib import Path
 
 from .models import QSO
+from .text import read_log
 
 
 def parse_file(path: str | Path) -> list[QSO]:
     """Liest eine ADIF-Datei und liefert die enthaltenen QSOs."""
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        return parse_text(fh.read())
+    return parse_text(*read_log(path))
 
 
-def parse_text(text: str) -> list[QSO]:
-    """Parst ADIF-Text und liefert die enthaltenen QSOs."""
-    records = _tokenize(text)
+def parse_text(text: str, encoding: str = "utf-8") -> list[QSO]:
+    """Parst ADIF-Text und liefert die enthaltenen QSOs. `encoding` ist der
+    Zeichensatz der Datei: in ihm zählen die Feldlängen."""
+    records = _tokenize(text, encoding)
     qsos: list[QSO] = []
     for record in records:
         qso = _record_to_qso(record)
@@ -29,13 +30,13 @@ def parse_text(text: str) -> list[QSO]:
     return qsos
 
 
-def _tokenize(text: str) -> list[dict[str, str]]:
+def _tokenize(text: str, encoding: str = "utf-8") -> list[dict[str, str]]:
     """Zerlegt den ADIF-Text in Roh-Records (Dicts mit kleingeschriebenen Keys).
 
     Header-Felder vor `<EOH>` werden verworfen. Ein fehlendes letztes `<EOR>`
     wird toleriert.
     """
-    data = text.encode("utf-8")
+    data = text.encode(encoding, errors="replace")
     n = len(data)
     cursor = 0
 
@@ -51,7 +52,7 @@ def _tokenize(text: str) -> list[dict[str, str]]:
         if end == -1:
             break  # unvollständiges Tag am Ende
 
-        tag = data[start + 1 : end].decode("utf-8", errors="replace")
+        tag = data[start + 1 : end].decode(encoding, errors="replace")
         parts = tag.split(":")
         name = parts[0].strip().lower()
 
@@ -71,7 +72,9 @@ def _tokenize(text: str) -> list[dict[str, str]]:
         length = 0
         if len(parts) >= 2:
             try:
-                length = int(parts[1].strip())
+                # Nie negativ: der Cursor spränge zurück und das Einlesen
+                # liefe endlos (`<X:-9>` fror das Programm ein).
+                length = max(0, int(parts[1].strip()))
             except ValueError:
                 length = 0
 
@@ -84,10 +87,10 @@ def _tokenize(text: str) -> list[dict[str, str]]:
         # zurücksetzen, damit das folgende Tag nicht verschluckt wird.
         lt = raw_value.find(b"<")
         if lt != -1:
-            value = raw_value[:lt].decode("utf-8", errors="replace")
+            value = raw_value[:lt].decode(encoding, errors="replace")
             cursor += lt
         else:
-            value = raw_value.decode("utf-8", errors="replace")
+            value = raw_value.decode(encoding, errors="replace")
             cursor += length
         # Abschließenden Leerraum abschneiden — die einzige bewusste Abweichung
         # von „die Länge ist maßgeblich". Dieselben Logger, die Längen zu groß

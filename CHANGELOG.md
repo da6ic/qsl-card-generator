@@ -17,6 +17,23 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
   prüft rsync und Python ≥ 3.11 vorab, behält `config.yaml.defekt` beim Update und
   schreibt ein Protokoll („Hilfe ▸ Protokoll anzeigen").
 - Wavelog: Frequenzen im 630-m- und 2200-m-Band standen in Hz auf der Karte.
+- **Wavelog: Markieren in der falschen Instanz.** Wurde die Adresse nach dem Laden
+  geändert, gingen die Markierungen an die neue Adresse und trafen dort fremde
+  QSOs. Jetzt wird das abgelehnt, bis die QSOs neu geladen sind.
+- **Netzausfall beim Lookup**: die betroffenen Stationen galten 180 Tage lang als
+  „nicht gefunden". Jetzt werden sie nicht gemerkt, die Statuszeile nennt ihre
+  Zahl und „Neu abrufen" versucht es noch einmal; schon Bekanntes bleibt dabei.
+- Ein fehlerhaftes ADIF mit negativer Feldlänge fror das Programm ein.
+- Logs in Windows-1252 oder UTF-16: Umlaute und Feldlängen stimmen jetzt.
+- Eine `config.yaml` in falschem Zeichensatz oder mit unpassenden Werten bringt
+  den Start nicht mehr zum Absturz.
+- Schließen direkt nach einer Eingabe verlor diese Eingabe.
+- PDF: scheitert das Erzeugen, bleibt die bisherige Datei erhalten statt einer
+  halben. Ist sie noch in einem anderen Programm geöffnet, sagt die Meldung das.
+- Frontbild: Handyfotos mit vermerkter Drehung liegen nicht mehr auf der Seite;
+  ein unter demselben Namen ersetztes Bild bekommt die richtigen Maße.
+- Konnte die Adressliste (CSV) nicht gespeichert werden, erscheint ein Hinweis.
+- Markieren bricht nach drei Netzfehlern in Folge ab, statt je QSO 20 s zu warten.
 
 ### Geändert
 - Rückfrage vor dem Markieren in Wavelog nennt bei vielen QSOs die Dauer.

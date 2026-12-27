@@ -18,6 +18,7 @@ Kein Tk hier: der Rückweg in den GUI-Thread läuft über `schedule(fn, *args)`
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -25,6 +26,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from qslcards.lookup import LookupCredentials, LookupResult
+
+logger = logging.getLogger(__name__)
 
 Schedule = Callable[..., Any]
 
@@ -43,6 +46,8 @@ class LookupOutcome:
     results: dict[str, LookupResult | None]
     auth_errors: dict[str, str] = field(default_factory=dict)
     cancelled: bool = False
+    # Rufzeichen, für die ein Anbieter nicht erreichbar war (Netz, Server).
+    unreachable: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -151,6 +156,7 @@ class LookupRunner:
     def _work(self, job: _Job) -> None:
         started = self._clock()
         auth_errors: dict[str, str] = {}
+        unreachable: list[str] = []
 
         def auth_error(provider: str, message: str) -> None:
             # Je Anbieter nur die erste Meldung, sonst stünde sie je Station da.
@@ -170,17 +176,20 @@ class LookupRunner:
                 force=job.force,
                 progress_cb=progress,
                 auth_error_cb=auth_error,
+                net_error_cb=unreachable.append,
                 cancel=job.cancel,
             )
-        except Exception:  # lookup_calls fängt eigentlich alles; nie hängen bleiben
+        except Exception as exc:  # lookup_calls fängt eigentlich alles; nie hängen bleiben
+            # Nur die Art: der Text könnte Zugangsdaten enthalten.
+            logger.error("Lookup-Lauf unerwartet abgebrochen: %s", type(exc).__name__)
             results = {}
-        self._schedule(self._finish, job, results, auth_errors)
+        self._schedule(self._finish, job, results, auth_errors, unreachable)
 
     def _deliver_progress(self, job: _Job, progress: LookupProgress) -> None:
         if job.generation == self.generation and job.on_progress is not None:
             job.on_progress(progress)
 
-    def _finish(self, job: _Job, results: dict, auth_errors: dict) -> None:
+    def _finish(self, job: _Job, results: dict, auth_errors: dict, unreachable: list[str]) -> None:
         if self._active is job:
             self._active = None
         current = job.generation == self.generation
@@ -191,6 +200,7 @@ class LookupRunner:
                     results,
                     auth_errors,
                     cancelled=job.cancel.is_set() and job.user_cancelled,
+                    unreachable=unreachable,
                 )
             )
         if self._queued is not None and self._active is None:

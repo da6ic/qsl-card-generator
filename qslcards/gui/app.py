@@ -30,7 +30,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from PIL import Image, ImageTk
+from PIL import Image, ImageOps, ImageTk
 
 from qslcards import __version__, dxcc, mostwanted, paths  # noqa: F401  (dxcc/mostwanted: Tests)
 from qslcards.config import AppConfig, AppearanceConfig, RecentConfig, push_recent
@@ -303,10 +303,6 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
     @_wavelog_stations.setter
     def _wavelog_stations(self, value: list) -> None:
         self._wavelog.stations = list(value)
-
-    @property
-    def _wavelog_busy(self) -> bool:
-        return self._wavelog.busy
 
     def _wavelog_sent_path(self) -> str:
         return WAVELOG_SENT_PATH
@@ -581,10 +577,6 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         """
         return self._config_file.read()
 
-    @property
-    def _config_problem(self) -> str | None:
-        return self._config_file.problem
-
     def _report_config_problem(self) -> None:
         problem = self._config_file.take_problem()
         if not problem:
@@ -656,6 +648,15 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self._save_after_id = None
         if self._write_config():
             self.status.set("Config automatisch gespeichert", "ok")
+
+    def destroy(self) -> None:
+        """Beim Schließen eine noch wartende Änderung speichern: das verzögerte
+        Speichern käme sonst nicht mehr dran und die letzte Eingabe wäre weg."""
+        if getattr(self, "_save_after_id", None) is not None:
+            self.after_cancel(self._save_after_id)
+            self._save_after_id = None
+            self._write_config()
+        super().destroy()
 
     def _write_config(self) -> bool:
         """Sammelt die Config und schreibt sie (atomar, merkt die mtime)."""
@@ -801,8 +802,9 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         try:
             with Image.open(path) as img:
                 img.thumbnail(THUMB_MAX)
-                self._thumb = ImageTk.PhotoImage(img)
-        except (OSError, ValueError) as exc:
+                # Gedreht wie auf der Karte (siehe `layout_front.upright_image`).
+                self._thumb = ImageTk.PhotoImage(ImageOps.exif_transpose(img))
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
             self.image_section.thumb_label.config(text=f"(Bild-Fehler: {exc})", image="")
             self._thumb = None
             return

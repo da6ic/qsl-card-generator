@@ -18,9 +18,14 @@ werden (SPEC §7).
 
 from __future__ import annotations
 
+import os
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from . import geometry as g
 
@@ -29,24 +34,52 @@ if TYPE_CHECKING:
 
     from qslcards.config import AppConfig
 
-# Cache: Pfad -> (Breite, Höhe) in Pixeln. Die Maße braucht der Cover-Fit für
+# Cache: (Pfad, Änderungszeit, Dateigröße) -> (Breite, Höhe) in Pixeln. Mit den
+# Dateidaten im Schlüssel gilt ein unter demselben Namen ersetztes Bild als neu,
+# sonst würde es mit den alten Maßen verzerrt. Die Maße braucht der Cover-Fit für
 # jede Karte; die Datei selbst öffnet ReportLab (einmal je Dokument).
-_SIZE_CACHE: dict[str, tuple[int, int]] = {}
+_SIZE_CACHE: dict[tuple[str, int, int], tuple[int, int]] = {}
+
+_EXIF_ORIENTATION = 0x0112
 
 
 def _image_size(image_path: str) -> tuple[int, int]:
-    """Bildmaße in Pixeln, je Pfad gecacht."""
-    size = _SIZE_CACHE.get(image_path)
+    """Bildmaße in Pixeln, je Datei gecacht."""
+    stat = os.stat(image_path)
+    key = (image_path, stat.st_mtime_ns, stat.st_size)
+    size = _SIZE_CACHE.get(key)
     if size is None:
         with Image.open(image_path) as img:
             size = img.size
-        _SIZE_CACHE[image_path] = size
+        _SIZE_CACHE[key] = size
     return size
 
 
-def clear_cache() -> None:
-    """Leert den Maß-Cache (z.B. wenn der Nutzer ein anderes Bild wählt)."""
-    _SIZE_CACHE.clear()
+@contextmanager
+def upright_image(image_path: str | Path) -> Iterator[str]:
+    """Pfad des Frontbilds, richtig herum.
+
+    Handys speichern Fotos oft liegend und vermerken die Drehung nur in den
+    EXIF-Daten. ReportLab beachtet sie nicht, das Bild läge auf der Karte auf der
+    Seite. Nur solche Bilder werden gedreht zwischengespeichert; alle anderen
+    gehen unverändert (und ohne Qualitätsverlust) durch.
+    """
+    with Image.open(image_path) as img:
+        if img.getexif().get(_EXIF_ORIENTATION, 1) in (0, 1):
+            turned = None
+        else:
+            turned = ImageOps.exif_transpose(img)
+            is_jpeg = img.format == "JPEG"
+    if turned is None:
+        yield str(image_path)
+        return
+    with tempfile.TemporaryDirectory(prefix="qslcards-") as folder:
+        path = os.path.join(folder, "front.jpg" if is_jpeg else "front.png")
+        if is_jpeg:
+            turned.save(path, quality=95, subsampling=0)
+        else:
+            turned.save(path)
+        yield path
 
 
 def draw_front(c: Canvas, image_path: str, config: AppConfig) -> None:
