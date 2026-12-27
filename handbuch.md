@@ -187,11 +187,18 @@ und kopieren. Bremst Wavelog wegen zu vieler Anfragen, wartet das Programm die
 verlangte Zeit ab und macht dann weiter.
 
 Der API-Key wird **nicht** in die `config.yaml` geschrieben. Mit **Im
-Schlüsselbund merken** legt das Programm ihn im Schlüsselbund deines Systems ab
-(Windows: Anmeldeinformationsverwaltung, macOS: Schlüsselbund, Linux: z. B. der
-GNOME-Schlüsselbund). Nimmst du den Haken weg, wird er dort gelöscht. Ist nichts
-verfügbar, ist das Kästchen ausgegraut und du trägst den Key bei jedem Start neu
-ein.
+Schlüsselbund merken** legt das Programm ihn im Schlüsselbund deines Systems ab:
+
+- **Windows** — in der Anmeldeinformationsverwaltung (Systemsteuerung), unter
+  „Windows-Anmeldeinformationen“.
+- **macOS** — im Schlüsselbund (Programm „Schlüsselbundverwaltung“).
+- **Linux** — im Schlüsselbund der Arbeitsumgebung, zum Beispiel dem von GNOME
+  (Programm „Passwörter und Verschlüsselung“).
+
+Der Eintrag heißt überall „QSL-Karten-Generator Wavelog“. Nimmst du den Haken
+weg, löscht das Programm ihn wieder — unter Windows, macOS und Linux gleich. Ohne
+Haken wird der Key nicht gespeichert und du trägst ihn bei jedem Start neu ein.
+Ist kein Schlüsselbund verfügbar, ist das Kästchen ausgegraut.
 
 ## 2. Frontbild {#abschnitt-2}
 
@@ -369,8 +376,10 @@ jeden lesbar, der an deinen Rechner kommt.
 
 Wer sie nicht jedes Mal eintippen mag, hakt **Im Schlüsselbund merken** an.
 Dann legt das Programm Benutzer und Passwort in den Schlüsselbund deines
-Systems (wie den Wavelog-Key) und trägt sie beim Start selbst ein. Haken weg
-löscht den Eintrag wieder. Auch im Protokoll tauchen Passwörter nicht auf.
+Systems und trägt sie beim Start selbst ein. Wo das unter Windows, macOS und
+Linux ist, steht [beim Wavelog-Key](#wavelog); der Eintrag heißt hier
+„QSL-Karten-Generator Lookup“. Haken weg löscht ihn wieder, auf allen drei
+Systemen. Auch im Protokoll tauchen Passwörter nicht auf.
 
 ## 7. Most Wanted {#abschnitt-7}
 
