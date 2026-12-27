@@ -118,8 +118,19 @@ STATUS_LEVELS = {
 
 
 def limit_entry_length(entry: ttk.Entry, max_len: int) -> None:
-    """Begrenzt die Eingabelänge eines Entry per Tastatur-Validierung."""
-    vcmd = (entry.register(lambda proposed: len(proposed) <= max_len), "%P")
+    """Begrenzt die Eingabelänge eines Entry per Tastatur-Validierung. Ein zu
+    langer eingefügter Text wird gekürzt übernommen statt wortlos abgelehnt."""
+
+    def validate(proposed: str, change: str, index: str, action: str) -> bool:
+        if len(proposed) <= max_len:
+            return True
+        room = max_len - (len(proposed) - len(change))
+        if action == "1" and len(change) > 1 and room > 0:
+            # Erst danach: in der Prüfung selbst geändert, schaltete Tk sie ab.
+            entry.after_idle(entry.insert, int(index), change[:room])
+        return False
+
+    vcmd = (entry.register(validate), "%P", "%S", "%i", "%d")
     entry.config(validate="key", validatecommand=vcmd)
 
 
@@ -720,7 +731,7 @@ class MostWantedSection:
     gedruckt wird nur, was unter den ersten N Rängen liegt. „Automatisch" misst
     jedes QSO an der Liste seines Modes (CW/Phone/Digital).
 
-    Die Statusanzeige rechts ist **kein** Erklärtext, sondern zeigt den Stand
+    Die Statusanzeige ist **kein** Erklärtext, sondern zeigt den Stand
     der Liste (Jahrgang, Abrufdatum, Fehler) — ohne sie wäre nicht zu sehen,
     warum bei einem Netzfehler keine Karte mehr auf „Ja" steht.
     """
@@ -732,9 +743,9 @@ class MostWantedSection:
         self.category = tk.StringVar(value=mostwanted.CATEGORY_LABELS[mostwanted.DEFAULT_CATEGORY])
         self.status_var = tk.StringVar(value="")
 
-        # Eine Zeile über die volle Fensterbreite (wie Abschnitt 8): Schalter,
-        # Top, Kategorie — die Statuszeile rechtsbündig am Ende, wie der Zähler
-        # der Bemerkungen.
+        # Schalter und Top in einer Zeile, Kategorie und Status je darunter: im
+        # Assistenten steht das Frontbild daneben, in einer einzigen Zeile war der
+        # Auswahlpfeil der Kategorie bei Standardbreite abgeschnitten.
         group_gap = (PAD_INNER * 3, 0)
         self.enabled_check = ttk.Checkbutton(
             self.frame, text="Nur Most Wanted drucken", variable=self.enabled
@@ -755,24 +766,23 @@ class MostWantedSection:
         self.top_spin.grid(row=0, column=2, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="w")
         limit_entry_integer(self.top_spin, mostwanted.TOP_MAX)
 
-        ttk.Label(self.frame, text="Kategorie").grid(
-            row=0, column=3, padx=group_gap, pady=GAP_ROW, sticky="w"
-        )
+        category_row = ttk.Frame(self.frame)
+        category_row.grid(row=1, column=0, columnspan=4, pady=GAP_ROW, sticky="w")
+        ttk.Label(category_row, text="Kategorie").pack(side="left")
         self.category_combo = ttk.Combobox(
-            self.frame,
+            category_row,
             textvariable=self.category,
             values=list(MOSTWANTED_LABEL_TO_CODE),
             state="readonly",
             width=22,
         )
-        self.category_combo.grid(row=0, column=4, padx=(GAP_COL, 0), pady=GAP_ROW, sticky="w")
+        self.category_combo.pack(side="left", padx=(GAP_COL, 0))
 
         self.status_label = ttk.Label(
             self.frame, textvariable=self.status_var, style="Muted.TLabel"
         )
-        # Im Assistenten ist die Spalte schmaler: Status in eine eigene Zeile.
-        self.status_label.grid(row=1, column=0, columnspan=6, pady=(0, GAP_ROW), sticky="w")
-        self.frame.columnconfigure(5, weight=1)
+        self.status_label.grid(row=2, column=0, columnspan=4, pady=(0, GAP_ROW), sticky="w")
+        self.frame.columnconfigure(3, weight=1)
 
     # -- Zustand (für app.py: gather/apply) -------------------------------
     def category_code(self) -> str:
@@ -1042,6 +1052,7 @@ class StatusBar:
 
     def __init__(self, parent: tk.Misc) -> None:
         self.frame = ttk.Frame(parent, style="Status.TFrame", padding=(PAD_INNER, 4))
+        self.level = "info"
         self.status_var = tk.StringVar(value="Bereit")
         self.info_var = tk.StringVar(value="")
 
@@ -1054,6 +1065,7 @@ class StatusBar:
 
     def set(self, text: str, level: str = "info") -> None:
         """Setzt Meldung + Farbe des Punktes (`info`/`busy`/`ok`/`error`)."""
+        self.level = level
         symbol, style = STATUS_LEVELS.get(level, STATUS_LEVELS["info"])
         self.status_var.set(text)
         self.dot.configure(text=symbol, style=style)

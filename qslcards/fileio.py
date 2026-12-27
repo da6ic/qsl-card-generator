@@ -30,6 +30,18 @@ def staged_output(path: str | Path) -> Iterator[Path]:
                 f"{target.name} lässt sich nicht überschreiben. "
                 "Ist die Datei noch in einem anderen Programm geöffnet?"
             ) from exc
+    except OSError as exc:
+        if exc.filename != str(tmp):
+            raise
+        # Der Anwender kennt nur Ordner und Zielnamen, nicht die Zwischendatei.
+        if not target.parent.is_dir():
+            raise FileNotFoundError(f"Den Ordner „{target.parent}“ gibt es nicht.") from exc
+        if isinstance(exc, PermissionError):
+            raise PermissionError(
+                f"Im Ordner „{target.parent}“ darf nicht geschrieben werden."
+            ) from exc
+        exc.filename = str(target)
+        raise
     finally:
         tmp.unlink(missing_ok=True)
 

@@ -17,7 +17,8 @@ Was du dafür brauchst:
 
 Deine Absenderangaben und alle Einstellungen werden für die nächste Benutzung
 **automatisch gespeichert**. Nur die Zugangsdaten für die Lookups
-([Kapitel 6](#abschnitt-6)) nicht — die trägst du bei jedem Start neu ein.
+([Kapitel 6](#abschnitt-6)) nicht — die trägst du bei jedem Start neu ein oder
+legst sie auf Wunsch in den Schlüsselbund.
 
 Pflichtangaben sind mit einem roten `*` markiert. Fehlt eine davon, nennt dir das
 Programm unten in der Leiste neben „Weiter", was noch fehlt, und markiert die

@@ -15,7 +15,7 @@ from qslcards.fileio import staged_output
 from qslcards.logbook import adif, parse_file
 from qslcards.logbook.text import decode_log
 from qslcards.lookup import ChainedLookup, HamQTHClient, LookupCache, LookupResult
-from qslcards.pdf import generator, layout_front
+from qslcards.pdf import generator, layout_back, layout_front
 from qslcards.wavelog.client import (
     MAX_NETWORK_ERRORS,
     PaperQslMark,
@@ -181,3 +181,16 @@ def test_replaced_image_gets_its_new_size(tmp_path: Path):
     assert layout_front._image_size(str(path)) == (40, 20)
     Image.new("RGB", (300, 500)).save(path)
     assert layout_front._image_size(str(path)) == (300, 500)
+
+
+def test_unwritable_target_names_the_target_not_the_temp_file(tmp_path: Path):
+    target = tmp_path / "gibtsnicht" / "karten.pdf"
+    with pytest.raises(OSError) as info, staged_output(target) as tmp:
+        tmp.write_text("x")
+    assert str(info.value) == f"Den Ordner „{target.parent}“ gibt es nicht."
+
+
+def test_qr_modules_are_complete():
+    modules = layout_back._qr_modules("From: DL1ABC To: DK2XYZ")
+    assert {len(row) for row in modules} == {len(modules)}
+    assert modules[0][:7] == [True] * 7 and modules[0][7] is False  # Suchmuster oben links

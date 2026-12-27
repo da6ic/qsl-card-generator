@@ -94,6 +94,7 @@ class Wizard:
         )
         self.next_btn.pack(side="right")
         self.hint_var = tk.StringVar()
+        self._blocked = False  # der Hinweis stammt von einem gesperrten „Weiter"
         self.hint_label = ttk.Label(self.nav, textvariable=self.hint_var, style="NavHint.TLabel")
         self.hint_label.pack(side="right", padx=(0, GAP_COL * 2))
 
@@ -151,6 +152,7 @@ class Wizard:
                     if i != self.index:
                         self._switch(i)
                     self.show_problem(problem)
+                    self._blocked = True
                     self.on_blocked(i)
                     return False
         self._switch(target)
@@ -161,10 +163,18 @@ class Wizard:
         self.index = target
         self.visited.add(target)
         self.hint_var.set("")
+        self._blocked = False
         self._render()
         self.on_enter(target)
 
+    def refresh_problem(self) -> None:
+        """Nach einer Eingabe: nur noch nennen, was wirklich fehlt."""
+        if self._blocked:
+            self.show_problem(self.can_leave(self.index) or "")
+            self._blocked = bool(self.hint_var.get())
+
     def show_problem(self, text: str) -> None:
+        self._blocked = False
         self.hint_label.configure(style="NavDanger.TLabel")
         self.hint_var.set(text)
 

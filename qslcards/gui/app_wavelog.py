@@ -171,7 +171,9 @@ class WavelogMixin:
         self.wizard.show_hint("")
         self.wizard.refresh()
         self.lookups = {}
+        self._forget_manual_edits()
         self._update_show_sent()
+        self.wizard.refresh_problem()
         self._update_mark_state()
         self._start_lookups(self._lookup_calls_needed())
 

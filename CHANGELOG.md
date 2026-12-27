@@ -34,8 +34,23 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
   ein unter demselben Namen ersetztes Bild bekommt die richtigen Maße.
 - Konnte die Adressliste (CSV) nicht gespeichert werden, erscheint ein Hinweis.
 - Markieren bricht nach drei Netzfehlern in Folge ab, statt je QSO 20 s zu warten.
+- **Vorschau: Änderungen von Hand gingen verloren**, sobald man danach QR-Code,
+  Kartenmodus, PSE/TNX oder „Schon gesendete anzeigen" umschaltete oder „Neu
+  abrufen" drückte — abgewählte Karten wurden wieder mitgedruckt. Jetzt bleiben
+  Drucken, Via, Manager und Remarks erhalten, bis ein Log neu geladen wird.
+- Zwei schnelle Klicks auf „Drucken" schalten zweimal um statt nur einmal.
+- Mikrowellenbänder (auch QO-100): das Band fehlte im QR-Code, und bei Logs ohne
+  Frequenz blieb die Spalte FREQ leer.
+- Schritt 4: der Auswahlpfeil der Most-Wanted-Kategorie war abgeschnitten.
+- „Config automatisch gespeichert" verdeckt keine Fehlermeldung mehr; der Hinweis
+  neben „Weiter" verschwindet, sobald das Fehlende eingetragen ist.
+- Linux: Strg+A wählt im Eingabefeld alles aus (sprang nur an den Zeilenanfang).
+- Gibt es den Zielordner nicht oder ist er schreibgeschützt, sagt die Meldung das
+  auf Deutsch.
+- Eine zu lang eingefügte Bemerkung wird auf 80 Zeichen gekürzt statt verworfen.
 
 ### Geändert
+- PDF mit QR-Code entsteht etwa dreimal so schnell.
 - Rückfrage vor dem Markieren in Wavelog nennt bei vielen QSOs die Dauer.
 - Lizenztext der DejaVu-Schriften liegt bei.
 - Intern: mypy in der CI, feste Versionen für die Release-Builds

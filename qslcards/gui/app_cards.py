@@ -83,7 +83,12 @@ class CardsMixin:
                 card.lookup_open = call not in self.lookups
         return cards
 
-    def _rebuild_cards(self) -> None:
+    def _rebuild_cards(self, *, keep_remarks: bool = True) -> None:
+        """Karten neu bauen. Was in der Vorschau von Hand geändert wurde, bleibt:
+        sonst druckte ein Klick auf „QR-Code" wieder abgewählte Karten mit. Ein neu
+        geladenes Log fängt dagegen leer an (`_forget_manual_edits`)."""
+        edits = self.preview.manual_edits()
+        remarks = self.preview.manual_remark_cards() if keep_remarks else []
         if not self.qsos and not (self.sent_qsos and self.preview.show_sent.get()):
             self.preview.set_cards([])
             return
@@ -95,6 +100,12 @@ class CardsMixin:
             active_priority=self._active_via_priority(),
             rank=self._mostwanted_rank(),
         )
+        self.preview.reapply_manual_remarks(remarks)
+        self.preview.reapply_manual_edits(edits, self._included_default)
+
+    def _forget_manual_edits(self) -> None:
+        """Neues Log: Änderungen aus der Vorschau des alten nicht übernehmen."""
+        self.preview.set_cards([])
 
     def _apply_filter(self) -> None:
         """Priorität oder Most-Wanted-Filter geändert: nur die Drucken-Markierung
@@ -131,20 +142,16 @@ class CardsMixin:
         if value == self._last_remarks_built:
             return
 
-        keep: list = []
-        manual = self.preview.manual_remark_cards()
-        if manual:
+        overwrite = False
+        if self.preview.manual_remark_cards():
             self._remarks_dialog_open = True
             try:
                 overwrite = self._ask_overwrite_remarks(self.remarks_section.frame)
             finally:
                 self._remarks_dialog_open = False
-            if not overwrite:
-                keep = manual
 
         self._last_remarks_built = value
-        self._rebuild_cards()
-        self.preview.reapply_manual_remarks(keep)
+        self._rebuild_cards(keep_remarks=not overwrite)
 
     def _on_cell_edited(self, iid: str, card, column: str) -> None:
         """Nach einer Via-Bearbeitung die Drucken-Markierung der Zeile nachziehen

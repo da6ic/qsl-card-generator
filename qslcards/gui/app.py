@@ -223,7 +223,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self._last_mtime = self._config_mtime()
         self._wire_autosave()
         self._init_mostwanted()
-        self.after(POLL_MS, self._poll_config)
+        self._poll_after_id = self.after(POLL_MS, self._poll_config)
         if self._config_file.problem:
             # Gerettete Fassung gleich wieder als gültige Datei ablegen, damit
             # ein Absturz direkt danach nicht wieder bei der kaputten landet.
@@ -640,13 +640,16 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
     def _on_var_change(self, *_args) -> None:
         if self._suppress_save:
             return
+        self.wizard.refresh_problem()
         if self._save_after_id is not None:
             self.after_cancel(self._save_after_id)
         self._save_after_id = self.after(SAVE_DEBOUNCE_MS, self._auto_save)
 
     def _auto_save(self) -> None:
         self._save_after_id = None
-        if self._write_config():
+        # Eine Fehlermeldung oder ein laufender Vorgang bleibt stehen: das
+        # verzögerte Speichern überschriebe sie sonst Sekundenbruchteile später.
+        if self._write_config() and self.status.level not in ("error", "busy"):
             self.status.set("Config automatisch gespeichert", "ok")
 
     def destroy(self) -> None:
@@ -656,6 +659,8 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
             self.after_cancel(self._save_after_id)
             self._save_after_id = None
             self._write_config()
+        if getattr(self, "_poll_after_id", None) is not None:
+            self.after_cancel(self._poll_after_id)
         super().destroy()
 
     def _write_config(self) -> bool:
@@ -674,7 +679,7 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         try:
             self._reload_from_file()
         finally:
-            self.after(POLL_MS, self._poll_config)
+            self._poll_after_id = self.after(POLL_MS, self._poll_config)
 
     def _reload_from_file(self) -> None:
         result = self._config_file.reload_if_changed()
@@ -758,7 +763,9 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
         self._remember_recent("logs", path)
         # Frische Lookups: alte Ergebnisse verwerfen und automatisch neu abrufen.
         self.lookups = {}
+        self._forget_manual_edits()
         self._update_show_sent()
+        self.wizard.refresh_problem()
         self._start_lookups(self._lookup_calls_needed())
 
     # ------------------------------------------------------------ Bild

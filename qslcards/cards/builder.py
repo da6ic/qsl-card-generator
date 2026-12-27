@@ -39,6 +39,8 @@ DxccResolver = Callable[[str], "int | None"]
 # Optionale Tabelle Band -> repräsentative Frequenz (MHz), falls FREQ im Log fehlt.
 # Untere Bandkante als Näherung; nur zur Anzeige auf der Karte.
 BAND_TO_MHZ: dict[str, str] = {
+    "2190m": "0.136",
+    "630m": "0.472",
     "160m": "1.8",
     "80m": "3.5",
     "60m": "5.3",
@@ -54,7 +56,18 @@ BAND_TO_MHZ: dict[str, str] = {
     "2m": "144.0",
     "1.25m": "222.0",
     "70cm": "432.0",
+    "33cm": "902.0",
     "23cm": "1296.0",
+    "13cm": "2320.0",
+    "9cm": "3400.0",
+    "6cm": "5760.0",
+    "3cm": "10368.0",
+    "1.25cm": "24048.0",
+    "6mm": "47088.0",
+    "4mm": "76032.0",
+    "2.5mm": "122250.0",
+    "2mm": "134928.0",
+    "1mm": "241920.0",
 }
 
 

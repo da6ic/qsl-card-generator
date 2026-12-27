@@ -45,6 +45,10 @@ class Card:
     # Manueller Via-Override aus der Vorschau: erzwingt einen Weg (B/D/Q/L) und
     # überschreibt die automatische Auflösung aus via_routes + Prioritätsliste.
     via_override: str | None = None
+    # In der Vorschau von Hand gesetzt: Manager-Text bzw. „Drucken" Ja/Nein
+    # (None = Voreinstellung). Damit überstehen sie einen Neuaufbau der Karten.
+    route_manual: bool = False
+    print_manual: bool | None = None
     # Empfängeradresse nur bei Bedarf gefüllt (Export), NICHT auf der Karte:
     recipient: LookupResult | None = None
     # ADIF-DXCC-Nummer der Gegenstation (Log vor Lookup) für den Most-Wanted-

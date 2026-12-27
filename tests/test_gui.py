@@ -547,11 +547,12 @@ def test_remarks_entry_still_enforces_the_limit(app):
 
     entry = app.remarks_section.remarks_entry
     assert str(entry.cget("validate")) == "key"
-    # validatecommand ist "<befehlsname> %P" -> für den direkten Aufruf muss der
-    # Platzhalter für den vorgeschlagenen Text abgeschnitten werden.
-    command = str(entry.cget("validatecommand")).rsplit(" ", 1)[0]
-    assert app.call(command, "x" * REMARKS_MAX_LEN) in (1, "1", True)
-    assert app.call(command, "x" * (REMARKS_MAX_LEN + 1)) in (0, "0", False)
+    # validatecommand ist "<befehlsname> %P %S %i %d" -> für den direkten Aufruf
+    # zählt nur der Befehlsname.
+    command = str(entry.cget("validatecommand")).split(" ", 1)[0]
+    assert app.call(command, "x" * REMARKS_MAX_LEN, "x", "79", "1") in (1, "1", True)
+    too_long = "x" * (REMARKS_MAX_LEN + 1)
+    assert app.call(command, too_long, "x", "80", "1") in (0, "0", False)
 
 
 def test_listbox_selection_uses_theme_color(app):
@@ -1539,3 +1540,138 @@ def test_unreachable_provider_is_reported_and_retried(app, tmp_path):
     with mock.patch.object(app, "_start_lookups") as start:
         app._refresh_lookups()
     assert call in start.call_args.args[0]
+
+
+# -- Handänderungen in der Vorschau überstehen einen Neuaufbau ----------------
+
+
+def _first(app):
+    return app.preview.tree.get_children()[0]
+
+
+@pytest.mark.parametrize("trigger", ["qr", "mark", "sent", "station"])
+def test_manual_edits_survive_a_rebuild(app, tmp_path, trigger):
+    """Ein Klick auf „QR-Code" o. Ä. nahm abgewählte Karten wieder in den Druck."""
+    _load(app, tmp_path)
+    iid = _first(app)
+    call = _row_values(app, iid)["call"]
+    app.preview._commit_edit(iid, "via", "D")
+    app.preview._commit_edit(iid, "route", "DK1MGR")
+    app.preview._commit_edit(iid, "remarks", "Nur diese")
+    app.preview._toggle_print(iid)
+    before = _row_values(app, iid)
+    assert before["print"] == "Nein"
+
+    if trigger == "qr":
+        app.printmode_section.qr_check.invoke()
+    elif trigger == "mark":
+        app.sender_section.qsl_mark.set("TNX QSL")
+        app._rebuild_cards()
+    elif trigger == "sent":
+        app._on_show_sent_toggle()
+    else:
+        app.mode_section.radio_station.invoke()
+
+    after = [v for v in map(lambda i: _row_values(app, i), app.preview.tree.get_children())]
+    same = [v for v in after if v["call"] == call and v["remarks"] == "Nur diese"]
+    assert len(same) == 1
+    assert {k: same[0][k] for k in ("print", "via", "route")} == {
+        k: before[k] for k in ("print", "via", "route")
+    }
+
+
+def test_reloading_the_log_starts_without_manual_edits(app, tmp_path):
+    _load(app, tmp_path)
+    app.preview._commit_edit(_first(app), "route", "DK1MGR")
+    app.preview._commit_edit(_first(app), "remarks", "Nur diese")
+    _load(app, tmp_path)
+    assert "Nur diese" not in [card.remarks for card in app.preview.all_cards()]
+    assert "DK1MGR" not in [card.via_text for card in app.preview.all_cards()]
+
+
+def test_a_yes_before_marking_does_not_reprint_the_sent_card(app, tmp_path):
+    _load(app, tmp_path)
+    iid = _first(app)
+    app.preview._toggle_print(iid)
+    app.preview._toggle_print(iid)  # von Hand auf „Ja"
+    edits = app.preview.manual_edits()
+    card = app.preview._rows[iid][0]
+    card.already_sent = True
+    app.preview.set_cards([card], included=lambda _c: False)
+    app.preview.reapply_manual_edits(edits, lambda _c: False)
+    assert app.preview.included_cards() == []
+
+
+def test_fast_second_click_toggles_print_again(app, tmp_path):
+    """Tk meldet zwei schnelle Klicks als Klick + Doppelklick."""
+    _load(app, tmp_path)
+    app._goto_section(9)
+    app.update()
+    iid = _first(app)
+    before = _row_values(app, iid)["print"]
+    x, y, w, h = app.preview.tree.bbox(iid, "print")
+    for _ in range(2):
+        app.preview.tree.event_generate("<Button-1>", x=x + w // 2, y=y + h // 2)
+        app.preview.tree.event_generate("<ButtonRelease-1>", x=x + w // 2, y=y + h // 2)
+    app.update()
+    assert _row_values(app, iid)["print"] == before
+
+
+def test_pasting_a_long_remark_keeps_the_first_80_characters(app):
+    entry = app.remarks_section.remarks_entry
+    entry.insert(0, "abc")
+    entry.insert(1, "x" * 100)
+    app.update()
+    assert app.remarks_section.remarks.get() == "a" + "x" * 77 + "bc"
+    entry.insert("end", "y")  # die Prüfung ist noch aktiv
+    app.update()
+    assert len(app.remarks_section.remarks.get()) == 80
+
+
+def test_autosave_does_not_hide_an_error(app):
+    app.status.set("Wavelog: 0 markiert, 4 Fehler.", "error")
+    app._auto_save()
+    assert app.status.status_var.get() == "Wavelog: 0 markiert, 4 Fehler."
+    app.status.set("Bereit")
+    app._auto_save()
+    assert app.status.status_var.get() == "Config automatisch gespeichert"
+
+
+def test_no_section_is_cut_off_at_the_default_size(app):
+    app.geometry("1000x780")
+    app.update()
+    for step in range(6):
+        app.wizard.go(step, check=False)
+        app.update()
+        for frame in app._sections.values():
+            if frame.winfo_ismapped():
+                assert frame.winfo_width() >= frame.winfo_reqwidth(), (step, str(frame))
+
+
+def test_blocked_hint_shrinks_with_the_input_and_disappears(app, tmp_path):
+    app.wizard.next()
+    assert app.wizard.hint_var.get()
+    _load(app, tmp_path)
+    assert app.wizard.hint_var.get() == ""
+    app.wizard.go(1, check=False)
+    for var in app.sender_section.vars.values():
+        var.set("")
+    app.wizard.next()
+    assert "Rufzeichen" in app.wizard.hint_var.get()
+    app.sender_section.vars["callsign"].set("DL0MT")
+    assert "Rufzeichen" not in app.wizard.hint_var.get()
+    assert "Locator" in app.wizard.hint_var.get()
+
+
+def test_ctrl_a_selects_all(app):
+    """Das Menü nennt Strg+A; unter X11 sprang es nur an den Zeilenanfang."""
+    if app.tk.call("tk", "windowingsystem") != "x11":
+        pytest.skip("nur X11 belegt Strg+A anders")
+    app.wizard.go(1, check=False)
+    app.sender_section.vars["name"].set("Max Muster")
+    entry = app.sender_section.entries["name"]
+    entry.focus_force()
+    app.update()
+    entry.event_generate("<Control-a>")
+    app.update()
+    assert entry.selection_present() and entry.selection_get() == "Max Muster"

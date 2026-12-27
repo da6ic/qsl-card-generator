@@ -26,7 +26,7 @@ from .sections import REMARKS_MAX_LEN, limit_entry_length
 from .theme import GAP_COL, Palette, palette_for
 
 if TYPE_CHECKING:
-    from qslcards.cards.models import Card
+    from qslcards.cards.models import Card, CardRow
 
 _COLUMNS = ("print", "call", "mw", "qsos", "via", "route", "remarks", "date", "utc")
 _HEADINGS = {
@@ -513,6 +513,7 @@ class PreviewTable:
         self._rank = rank
         for iid, (card, _inc) in self._rows.items():
             inc = bool(included(card))
+            card.print_manual = None
             self._rows[iid] = (card, inc)
             values = list(self.tree.item(iid, "values"))
             values[0] = "Ja" if inc else "Nein"
@@ -528,6 +529,7 @@ class PreviewTable:
         if iid not in self._rows:
             return
         card, _inc = self._rows[iid]
+        card.print_manual = None
         self._rows[iid] = (card, included)
         values = list(self.tree.item(iid, "values"))
         values[0] = "Ja" if included else "Nein"
@@ -547,16 +549,61 @@ class PreviewTable:
             if iid in self._rows and self._rows[iid][1]
         ]
 
-    # -- Manuelle Remarks über einen Rebuild retten ------------------------
+    # -- Handänderungen über einen Rebuild retten --------------------------
+
+    def manual_edits(self) -> dict[tuple, tuple[str | None, str | None, bool | None]]:
+        """Je QSO-Zeile, deren Karte von Hand geändert wurde: (Via, Manager,
+        Drucken), jeweils None = nicht geändert. Remarks siehe
+        `manual_remark_cards`."""
+        edits = {}
+        for card, _inc in self._rows.values():
+            route = card.via_text if card.route_manual else None
+            if card.via_override is None and route is None and card.print_manual is None:
+                continue
+            for key in self._row_keys(card):
+                # Mit Versandstatus: ein „Ja" von vor dem Markieren darf die dann
+                # schon gesendete Karte nicht wieder zum Druck vormerken.
+                edits[(card.already_sent, *key)] = (card.via_override, route, card.print_manual)
+        return edits
+
+    def reapply_manual_edits(self, edits: dict, included: Callable[[Card], bool]) -> None:
+        """Setzt `manual_edits()` nach einem Rebuild wieder ein. Bei Karten mit
+        mehreren QSOs gilt die Änderung des ersten geänderten; „Nein" nur, wenn es
+        für alle QSOs der Karte galt (sonst fiele ein gewolltes QSO weg)."""
+        if not edits:
+            return
+        for iid, (card, _inc) in list(self._rows.items()):
+            found = [edits.get((card.already_sent, *key)) for key in self._row_keys(card)]
+            known = [edit for edit in found if edit is not None]
+            if not known:
+                continue
+            via = next((v for v, _r, _p in known if v is not None), None)
+            route = next((r for _v, r, _p in known if r is not None), None)
+            prints = {edit[2] if edit is not None else None for edit in found}
+            if via is not None:
+                card.via_override = via
+            if route is not None:
+                card.via_text, card.route_manual = route, True
+            inc = bool(included(card))
+            manual = True if True in prints else False if prints == {False} else None
+            self._rows[iid] = (card, inc if manual is None else manual)
+            card.print_manual = manual
+            self.tree.item(iid, values=self._card_values(*self._rows[iid]))
+        self._reapply_sort()
+        self._restripe()
 
     @staticmethod
-    def _row_keys(card: Card) -> list[tuple]:
-        """Stabile Kennung je QSO-Zeile der Karte: Rufzeichen + Datum + Zeit.
+    def _row_key(call: str, row: CardRow) -> tuple:
+        return (call, row.date_y, row.date_m, row.date_d, row.utc, row.freq_mhz, row.mode)
+
+    @classmethod
+    def _row_keys(cls, card: Card) -> list[tuple]:
+        """Stabile Kennung je QSO-Zeile: Rufzeichen, Datum, Zeit, Frequenz, Mode.
 
         Auf Zeilen-Ebene (nicht auf Karten-Ebene), damit die Zuordnung auch dann
         hält, wenn sich die Karten-Gruppierung durch einen geänderten Remarks-Zustand
         neu aufteilt (max. Zeilen mit/ohne Remarks unterschiedlich)."""
-        return [(card.recipient_call, r.date_y, r.date_m, r.date_d, r.utc) for r in card.rows]
+        return [cls._row_key(card.recipient_call, r) for r in card.rows]
 
     def manual_remark_cards(self) -> list[tuple[tuple, str]]:
         """Je manuell überschriebener Karte: (QSO-Zeilenschlüssel, Text)."""
@@ -570,7 +617,7 @@ class PreviewTable:
         """Stellt manuelle Bemerkungen nach einem Rebuild wieder her.
 
         `saved` stammt aus `manual_remark_cards()` (vor dem Rebuild) und bindet den
-        Text an einzelne QSO-Zeilen (Rufzeichen+Datum+Zeit), nicht an eine
+        Text an einzelne QSO-Zeilen (`_row_key`), nicht an eine
         Karten-Signatur. So überlebt die Zuordnung auch ein Neu-Splitten der Station
         (Zeilen/Karte hängt am Remarks-Zustand). Im Modus „pro Station" wird jede
         betroffene Station zeilenweise rekonstruiert; im Modus „pro QSO" (eine Zeile
@@ -624,7 +671,7 @@ class PreviewTable:
         # Läufe gleicher (Text, manuell?)-Zeilen bilden.
         runs: list[tuple[str, list, bool]] = []
         for r in rows:
-            key = (template.recipient_call, r.date_y, r.date_m, r.date_d, r.utc)
+            key = self._row_key(template.recipient_call, r)
             if key in manual_by_row:
                 text, manual = manual_by_row[key], True
             else:
@@ -666,6 +713,9 @@ class PreviewTable:
         """Doppelklick auf eine editierbare Zelle -> Editor über der Zelle."""
         cell = self._cell_at(event.x, event.y, _EDITABLE)
         if cell is None:
+            # Tk meldet den zweiten schnellen Klick nur als Doppelklick: in der
+            # Spalte „Drucken" zählt er als weiteres Umschalten.
+            self._on_click(event)
             return
         self._begin_edit_cell(*cell)
 
@@ -782,6 +832,7 @@ class PreviewTable:
             display = card.remarks
         else:  # "route" -> Manager-/Routentext auf der Karte
             card.via_text = value
+            card.route_manual = True
             display = card.via_text
 
         values = list(self.tree.item(iid, "values"))
@@ -824,7 +875,8 @@ class PreviewTable:
             self.tree.delete(i)
             del self._rows[i]
         for offset, part in enumerate(parts):
-            self._insert_card(part, inc, index + offset)
+            manual = part.print_manual
+            self._insert_card(part, inc if manual is None else manual, index + offset)
 
     @staticmethod
     def _station_key(card: Card) -> str:
@@ -934,6 +986,7 @@ class PreviewTable:
             return
         card, inc = self._rows[iid]
         self.set_row_included(iid, not inc)
+        card.print_manual = not inc
         self.tree.selection_remove(iid)
         # Das Hover-Icon liegt ggf. noch mit dem Auswahl-Hintergrund auf der Zeile.
         if self._hover_iid == iid and self._hover_icon is not None:
