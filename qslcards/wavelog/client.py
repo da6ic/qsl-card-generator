@@ -213,15 +213,6 @@ def qso_from_json(item: dict[str, Any]) -> QSO | None:
     )
 
 
-def paper_qsl_already_sent(qso: QSO) -> bool:
-    """True, wenn Wavelog für das QSO schon „Papier-QSL gesendet" meldet.
-
-    Nur verlässlich, wenn die Instanz das Feld `qsl_sent` mitliefert; fehlt es,
-    hilft die lokale Liste der selbst markierten QSOs (`sent_store`).
-    """
-    return qso.raw.get("qsl_sent", "").upper() == "Y"
-
-
 def reports_qsl_sent(qsos: list[QSO]) -> bool:
     """Liefert diese Wavelog-Instanz den Versandstatus überhaupt mit?"""
     return any("qsl_sent" in q.raw for q in qsos)

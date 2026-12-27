@@ -75,6 +75,12 @@ class CardsMixin:
             for card in again:
                 card.already_sent = True
             cards += again
+        if self._lookup_signature is not None and not self._lookup_running:
+            # Es wurde nachgeschlagen, aber nicht für jede Station (Abbruch): wer
+            # fehlt, ist offen — nicht „nichts gefunden" (das stünde als None da).
+            for card in cards:
+                call = card.recipient_call.strip().upper()
+                card.lookup_open = call not in self.lookups
         return cards
 
     def _rebuild_cards(self) -> None:

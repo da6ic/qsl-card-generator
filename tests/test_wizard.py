@@ -8,6 +8,7 @@ from unittest import mock
 import pytest
 from test_gui import _load, app  # noqa: F401  (Fixture)
 
+from qslcards.controllers.lookup_runner import LookupOutcome
 from qslcards.gui import app as appmod
 from qslcards.wavelog import WavelogStation, qso_from_json
 
@@ -324,3 +325,32 @@ def test_mark_summary_on_the_print_page(app):  # noqa: F811
     box.showwarning.assert_not_called()
     text = app.wavelog_mark_section.summary.get("1.0", "end")
     assert "0 QSO(s)" in text and "QSO 10: Wavelog meldet Fehler 500." in text
+
+
+# -- Zweite Bewertung B.2: abgebrochener Lookup ------------------------------
+
+
+def test_cancelled_lookup_leaves_missing_stations_open(app, tmp_path):  # noqa: F811
+    log = SENT_ADIF.replace("<QSL_SENT:1>Y ", "")
+    _load(app, tmp_path, log=log)
+    # Ohne Zugangsdaten gilt überall der Standardweg.
+    assert len(app.preview.included_cards()) == 2
+
+    app._lookup_signature = ("user", "pw", "", "")
+    # EA8ABC: nachgeschlagen, nichts gefunden. JA1XYZ: nicht mehr abgefragt.
+    app._lookups_done(LookupOutcome(1, {"EA8ABC": None}, cancelled=True))
+    assert [c.recipient_call for c in app.preview.included_cards()] == ["EA8ABC"]
+    assert "1 offen" in app.preview.status_var.get()
+    iid, card = next(
+        (i, c) for i, (c, _inc) in app.preview._rows.items() if c.recipient_call == "JA1XYZ"
+    )
+    assert app.preview._via_display(card) == "offen"
+
+    # Von Hand gesetzter Weg gibt die Karte frei.
+    app.preview._commit_edit(iid, "via", "D")
+    assert len(app.preview.included_cards()) == 2
+
+    # Nachgeholt: ganz normal.
+    app._lookups_done(LookupOutcome(2, {"JA1XYZ": None}))
+    assert len(app.preview.included_cards()) == 2
+    assert not any(c.lookup_open for c in app.preview.all_cards())

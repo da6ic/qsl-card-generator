@@ -113,7 +113,8 @@ class MenuBar:
     def __init__(self, root: tk.Tk, actions: MenuActions, *, theme_mode: str = "system") -> None:
         self.root = root
         self.actions = actions
-        self.menubar = tk.Menu(root)
+        # tearoff=0: Tk 8.6 legt sonst einen Abreiß-Eintrag ohne Beschriftung an.
+        self.menubar = tk.Menu(root, tearoff=0)
         self.theme_var = tk.StringVar(value=theme_mode)
         self._generate_entry: _Entry | None = None
         self._bindings: list[tuple[str, Callable[[], None]]] = []

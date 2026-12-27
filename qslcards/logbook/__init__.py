@@ -23,6 +23,8 @@ from qslcards.logbook.models import QSO
 
 __all__ = [
     "qsl_already_sent",
+    "qsl_ignored",
+    "skips_paper_qsl",
     "QSO",
     "LogFormatError",
     "FORMAT_ADIF",
@@ -58,7 +60,26 @@ def qsl_already_sent(qso: QSO) -> bool:
     ADIF-Feld `QSL_SENT` = Y (bei Wavelog das gleichnamige Feld der API).
     Solche QSOs bekommen keine Karte mehr.
     """
-    return (qso.raw.get("qsl_sent") or "").strip().upper() == "Y"
+    return _qsl_sent_status(qso) == "Y"
+
+
+def qsl_ignored(qso: QSO) -> bool:
+    """True bei `QSL_SENT` = I („ignorieren/ungültig")."""
+    return _qsl_sent_status(qso) == "I"
+
+
+def skips_paper_qsl(qso: QSO) -> bool:
+    """Bekommt das QSO laut Log keine Karte? Einzige Regel für Datei und Wavelog.
+
+    Nur `Y` und `I`. `N` heißt laut ADIF zwar „nicht senden", Wavelog (und
+    andere Logger) setzen es aber bei **jedem** neuen QSO als „noch nicht
+    gesendet" — wer es ausließe, druckte für solche Logs gar nichts mehr.
+    """
+    return qsl_already_sent(qso) or qsl_ignored(qso)
+
+
+def _qsl_sent_status(qso: QSO) -> str:
+    return (qso.raw.get("qsl_sent") or "").strip().upper()
 
 
 def detect_format(text: str) -> str | None:

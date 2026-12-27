@@ -40,6 +40,7 @@ _HEADINGS = {
     "date": "Datum",
     "utc": "UTC",
 }
+_OPEN = "offen"  # Spalte „Via" nach abgebrochenem Lookup: Station nicht nachgeschlagen
 _PENDING = "…"  # Platzhalter, solange der Lookup für die Zeile noch läuft
 # Spalte „MW": DXCC-Gebiet unbekannt (kein Log-Feld, kein Lookup-Treffer) bzw.
 # Gebiet bekannt, aber ohne Rang (z. B. gelöscht oder nicht in der Liste).
@@ -474,6 +475,8 @@ class PreviewTable:
         (Karte wird nicht gedruckt), wird trotzdem der natürliche Weg der Station
         gezeigt (Fallback über die kanonische Reihenfolge, ignoriert die Linie), nie
         ein „—". Ob gedruckt wird, steht in der Spalte „Drucken"."""
+        if card.lookup_open and card.via_override is None:
+            return _OPEN
         code = (
             card.via_override
             or resolve_route(card.via_routes, self._active_priority)

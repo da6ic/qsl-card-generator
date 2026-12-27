@@ -53,3 +53,7 @@ class Card:
     # Karte für schon gesendete QSOs (bewusster Nachdruck, Vorschau „Schon
     # gesendete anzeigen"): standardmäßig NICHT drucken, nie erneut markieren.
     already_sent: bool = False
+    # Station (noch) nicht nachgeschlagen, weil der Lookup abgebrochen wurde. Etwas
+    # anderes als „nachgeschlagen, nichts gefunden" (dann gilt der Standardweg):
+    # der Weg ist offen, die Karte standardmäßig NICHT drucken.
+    lookup_open: bool = False

@@ -3,6 +3,16 @@
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 Versionsnummern setzt `scripts/release.py`, nie die Hand.
 
+## [Unveröffentlicht]
+
+### Behoben
+- **Abgebrochener Lookup**: nicht mehr abgefragte Stationen standen still auf
+  „Büro, Drucken: Ja". Jetzt zeigen sie Via „offen" und werden erst gedruckt,
+  wenn sie nachgeholt oder von Hand freigegeben sind.
+- QSOs mit `QSL_SENT = I` („ignorieren") bekommen keine Karte mehr. `N` wird
+  weiter gedruckt, weil Wavelog es bei jedem neuen QSO setzt.
+- Menüleiste unter Tk 8.6: kein leerer Abreiß-Eintrag mehr.
+
 ## [0.4.3] – 2026-11-29
 
 ### Behoben

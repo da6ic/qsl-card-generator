@@ -6,7 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from qslcards.logbook import LogFormatError, detect_format, parse_file, parse_text
+from qslcards.logbook import (
+    QSO,
+    LogFormatError,
+    detect_format,
+    parse_file,
+    parse_text,
+    skips_paper_qsl,
+)
 from qslcards.logbook import adif as adif_parser
 
 SAMPLE_LOG = Path(__file__).resolve().parent.parent / "Log.adi"
@@ -114,3 +121,13 @@ def test_parse_file_reads_cabrillo(tmp_path):
     path = tmp_path / "contest.cbr"
     path.write_text(CABRILLO, encoding="utf-8")
     assert [q.call for q in parse_file(path)] == ["XT2DX"]
+
+
+@pytest.mark.parametrize(
+    ("status", "skipped"),
+    [("Y", True), (" i ", True), ("N", False), ("R", False), ("Q", False), ("", False)],
+)
+def test_skips_paper_qsl_only_for_sent_and_ignored(status, skipped):
+    # N wird gedruckt: Wavelog setzt es bei jedem neuen QSO.
+    qso = QSO(call="DL1ABC", qso_date="20261019", time_on="1200", raw={"qsl_sent": status})
+    assert skips_paper_qsl(qso) is skipped

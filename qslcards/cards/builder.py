@@ -152,11 +152,15 @@ def is_printable(
     Trennlinie (`effective_via`) **und** — wenn der Most-Wanted-Filter an ist
     (`mostwanted` nicht None) — ein DXCC-Gebiet unter den ersten N. Ein
     unbekanntes Gebiet besteht den Filter nicht. Karten schon gesendeter QSOs
-    (`card.already_sent`) sind nie vorausgewählt. Einzige Quelle der Wahrheit
+    (`card.already_sent`) sind nie vorausgewählt, ebenso Stationen, die nach
+    einem abgebrochenen Lookup noch offen sind (`card.lookup_open`) — außer der
+    Weg wurde von Hand gesetzt. Einzige Quelle der Wahrheit
     für die Vorschau; der Export druckt genau, was dort „Ja" ist.
     """
     if card.already_sent:
         # Nachdruck nur auf ausdrücklichen Wunsch (Zeile in der Vorschau anhaken).
+        return False
+    if card.lookup_open and card.via_override is None:
         return False
     if effective_via(card, active_priority) is None:
         return False

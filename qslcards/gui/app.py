@@ -40,7 +40,7 @@ from qslcards.controllers.mostwanted_flow import MostWantedFlow, MostWantedPaths
 from qslcards.controllers.print_job import PrintJob
 from qslcards.controllers.session import SessionState
 from qslcards.controllers.wavelog_flow import WavelogFlow
-from qslcards.logbook import LogFormatError, parse_file, qsl_already_sent
+from qslcards.logbook import LogFormatError, parse_file, skips_paper_qsl
 from qslcards.lookup import DEFAULT_CACHE_PATH, lookup_calls
 from qslcards.lookup import secret as lookup_secret
 from qslcards.pdf.generator import generate
@@ -747,12 +747,11 @@ class App(CardsMixin, LookupMixin, WavelogMixin, PrintMixin, tk.Tk):
             messagebox.showerror("Fehler", f"Logbuch nicht verwertbar:\n{exc}")
             self.status.set(f"Logbuch nicht verwertbar: {exc}", "error")
             return
-        # Schon gesendete Karten (QSL_SENT = Y) bekommen keine neue.
-        self.session.load(qsos, "file", qsl_already_sent)
-        sent = len(self.sent_qsos)
+        # Schon gesendete/ignorierte QSOs (QSL_SENT = Y/I) bekommen keine Karte.
+        self.session.load(qsos, "file", skips_paper_qsl)
         self._pending_marks = []
         self.file_section.set_missing(False)  # Markierung eines Druckversuchs weg
-        note = f" ({sent} schon gesendet, ausgelassen)" if sent else ""
+        note = self.session.skipped_note()
         self.file_section.count_var.set(f"{len(self.qsos)} QSOs geladen{note}")
         self.status.set_info(f"{len(self.qsos)} QSOs · {Path(path).name}")
         self._remember_recent("logs", path)

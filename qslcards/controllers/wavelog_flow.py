@@ -17,9 +17,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from qslcards import wavelog
+from qslcards.logbook import skips_paper_qsl
 from qslcards.logbook.models import QSO
 from qslcards.wavelog import PaperQslMark, sent_store
-from qslcards.wavelog.client import paper_qsl_already_sent, reports_qsl_sent
+from qslcards.wavelog.client import reports_qsl_sent
 
 from .background import Schedule, run_in_background
 
@@ -127,7 +128,7 @@ class WavelogFlow:
         self.store_broken = broken
 
         def is_sent(q: QSO) -> bool:
-            return paper_qsl_already_sent(q) or q.raw.get("wavelog_id") in marked
+            return skips_paper_qsl(q) or q.raw.get("wavelog_id") in marked
 
         return LoadPlan(
             is_sent=is_sent,

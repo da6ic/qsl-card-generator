@@ -142,10 +142,9 @@ class WavelogMixin:
         # Schon gesendete Karten nie wieder drucken (Regeln in `prepare_load`).
         plan = self._wavelog.prepare_load(qsos, self.wavelog_section.url.get())
         self.session.load(qsos, "wavelog", plan.is_sent)
-        skipped = len(self.sent_qsos)
         self._pending_marks = plan.pending
         self._prefill_sender_from_station(station)
-        note = f" ({skipped} schon gesendet, ausgelassen)" if skipped else ""
+        note = self.session.skipped_note()
         self.wavelog_section.count_var.set(f"{len(self.qsos)} QSOs geladen{note}")
         self.status.set_info(f"{len(self.qsos)} QSOs · Wavelog {station.callsign}")
         warnings = list(plan.warnings)

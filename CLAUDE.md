@@ -1285,6 +1285,12 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   anzeigen": eigene Karten mit `Card.already_sent`, nie vorausgewählt
   (`is_printable`), nie mit offenen QSOs zusammengelegt
   (`normalize_station_cards`), nie erneut markiert (`marks_for_cards`).
+- **`QSL_SENT` = I wird wie gesendet ausgelassen, `N` nicht** (`logbook.skips_paper_qsl`,
+  einzige Regel für Datei und Wavelog). ADIF sagt zu `N` „nicht senden", Wavelog
+  schreibt es aber bei jedem neuen QSO — `N` auszulassen hieße, nichts zu drucken.
+- **Abgebrochener Lookup**: fehlt ein Call in `lookups`, ist die Station offen
+  (`Card.lookup_open`: Via „offen", Drucken Nein); `None` heißt „nichts gefunden"
+  (Standardweg). Ganz ohne Zugangsdaten gilt weiter überall der Standardweg.
 - **Markiert wird nur Papier**: Wege B/D (B mit Manager -> `M`); eQSL/LoTW nie.
   Offene Markierungen stehen in `wavelog_sent.json` (`pending`) und überleben
   einen Neustart.

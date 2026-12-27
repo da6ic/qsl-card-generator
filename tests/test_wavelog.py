@@ -7,6 +7,7 @@ import json
 import pytest
 
 from qslcards import config as cfg
+from qslcards.logbook import skips_paper_qsl
 from qslcards.wavelog import (
     PaperQslMark,
     WavelogClient,
@@ -14,7 +15,6 @@ from qslcards.wavelog import (
     normalize_base_url,
     qso_from_json,
 )
-from qslcards.wavelog.client import paper_qsl_already_sent
 
 
 class _Resp:
@@ -88,7 +88,7 @@ def test_qso_from_json_maps_the_card_fields():
     assert qso.mode == "FT8"  # Submode gewinnt, wie beim ADIF-Import
     assert qso.band == "20m"
     assert qso.raw["wavelog_id"] == "4886"
-    assert not paper_qsl_already_sent(qso)
+    assert not skips_paper_qsl(qso)
 
 
 def test_qso_from_json_skips_unusable_entries():

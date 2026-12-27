@@ -149,6 +149,10 @@ hat (`wavelog_sent.json` neben der `config.yaml`). So wird auch dann keine Karte
 doppelt gedruckt, wenn eine Wavelog-Version den Versandstatus beim Abruf nicht
 mitliefert.
 
+Ebenso fehlen QSOs, die im Log auf „ignorieren“ stehen (`QSL_SENT` = I).
+`QSL_SENT` = N wird dagegen gedruckt: Wavelog und andere Logger setzen es bei
+jedem neuen QSO.
+
 **Achtung, Grenze dieser Liste:** Sie kennt nur, was *dieses* Programm auf
 *diesem* Rechner markiert hat. Liefert deine Wavelog-Instanz den Versandstatus
 nicht mit, zeigt Schritt 1 nach dem Laden einen gelben Hinweis mit der Zahl der
@@ -308,7 +312,9 @@ Der Lookup startet **automatisch**, sobald du ein Logbuch lädst, und läuft im
 Hintergrund für alle Stationen. Solange er läuft, steht in der Vorschau `…` und
 du kannst noch keine Karten erzeugen. Die Vorschau zeigt den Fortschritt und
 eine geschätzte Restzeit; mit **Abbrechen** hältst du ihn an (schon Gefundenes
-bleibt, **Neu abrufen** holt den Rest). Lädst du während eines Lookups ein
+bleibt, **Neu abrufen** holt den Rest). Nicht mehr abgefragte Stationen stehen
+dann mit Via „offen“ auf „Drucken: Nein“, bis du sie nachholst, den Weg von Hand
+einträgst oder sie selbst anhakst (dann gilt der Standardweg). Lädst du während eines Lookups ein
 anderes Log, wird der alte abgebrochen und das neue Log nachgeschlagen.
 
 **QRZ** wird zuerst gefragt. Trage Benutzername und Passwort in die beiden
@@ -472,7 +478,8 @@ Steht in Via und Route noch `…`, läuft der Lookup — dann ist nichts änderb
 warte kurz.
 
 **Schon gesendete anzeigen** (oben in der Vorschau, mit Anzahl) blendet QSOs
-ein, für die schon eine Papier-QSL gesendet wurde — für einen bewussten
+ein, für die schon eine Papier-QSL gesendet wurde oder die im Log auf
+„ignorieren“ stehen — für einen bewussten
 Nachdruck. Sie stehen als eigene Karten auf „Nein"; hake an, was du nachdrucken
 willst.
 

@@ -165,6 +165,9 @@ class LookupMixin:
                 f"Lookup abgebrochen – {found}/{total} Stationen gefunden. "
                 "„Neu abrufen“ holt den Rest."
             )
+            missing = sum(1 for c in calls if c not in self.lookups)
+            if missing:
+                text += f" {missing} offen, werden nicht gedruckt."
             self.preview.set_status(text)
             self.status.set(text, "error")
             return
