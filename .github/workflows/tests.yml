@@ -14,4 +14,5 @@ jobs:
       - run: .venv/bin/python -c "import tkinter; assert tkinter.TkVersion >= 9.0"
       - run: .venv/bin/python -m ruff check qslcards tests scripts
       - run: .venv/bin/python -m black --check qslcards tests scripts
+      - run: .venv/bin/python -m mypy
       - run: xvfb-run -a .venv/bin/python -m pytest -q -p no:cacheprovider

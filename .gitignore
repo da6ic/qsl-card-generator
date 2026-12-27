@@ -26,6 +26,7 @@ wavelog_sent.json
 __pycache__/
 *.pyc
 *.egg-info/
+.mypy_cache/
 
 # Bündeln (PyInstaller + fertige Archive)
 /build/

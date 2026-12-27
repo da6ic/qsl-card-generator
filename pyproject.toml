@@ -24,6 +24,9 @@ dev = [
     "black>=24.0",
     "ruff>=0.4",
     "pypdf>=4.0",       # nur Tests: Seitenzahl der erzeugten PDF prüfen
+    "mypy>=1.10",
+    "types-requests",
+    "types-PyYAML",
 ]
 # Zum Bündeln (siehe packaging/ und scripts/build_app.py). PyInstaller erst ab
 # 6.22: 6.21 kennt Tcl/Tk 9 zwar, sammelt aber das in die DLL eingebettete
@@ -56,6 +59,20 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+# Nur die Teile ohne Tk. Die GUI-Mixins teilen sich `self` von `App`, dort meldete
+# mypy hunderte „fehlende" Attribute.
+[tool.mypy]
+files = [
+    "qslcards/cards",
+    "qslcards/controllers",
+    "qslcards/logbook",
+    "qslcards/lookup",
+    "qslcards/wavelog",
+]
+check_untyped_defs = true
+ignore_missing_imports = true
+follow_imports = "silent"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
