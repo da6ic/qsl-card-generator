@@ -262,6 +262,38 @@ def test_palette_change_recolors_the_text(window):
     assert window.text.tag_cget("h2", "foreground") == LIGHT.accent
 
 
+@pytest.mark.parametrize("palette", [LIGHT, DARK], ids=["hell", "dunkel"])
+def test_selection_stays_readable_without_focus(window, palette):
+    """Markierter Text ohne Fokus war im dunklen Schema unsichtbar.
+
+    Tk zeichnet eine Markierung im unfokussierten Text mit seinem hellen
+    Vorgabe-Grau — darauf die helle Schrift des dunklen Schemas. Gemeldet von
+    Meister (29.11.2026): nach dem Anklicken stand das Handbuch als helle Fläche
+    nur mit Überschriften und Verweisen da.
+    """
+    window.apply_palette(palette)
+    text = window.text
+    assert text.cget("inactiveselectbackground") == palette.select_bg
+    assert text.cget("selectbackground") == palette.select_bg
+    assert text.cget("selectforeground") == palette.text
+    assert palette.select_bg != palette.text
+
+
+def test_dragging_out_of_the_text_does_not_scroll(window):
+    """Ziehen über den Rand scrollte das Handbuch bis ganz nach oben."""
+    assert window.text.bind("<B1-Leave>")  # eigene Bindung statt Tks Auto-Scroll
+    window.text.yview_moveto(0.5)
+    window.update()
+    before = window.text.index("@0,0")
+    # state=0x100: Maustaste 1 gedrückt — sonst greift Tks Bindung gar nicht.
+    window.text.event_generate("<B1-Leave>", x=10, y=-50, state=0x100)
+    window.after(300, lambda: None)  # Tks Auto-Scroll liefe per `after` weiter
+    window.update()
+    window.after(200)
+    window.update()
+    assert window.text.index("@0,0") == before
+
+
 def test_edited_file_is_reloaded_on_focus(root, tmp_path, monkeypatch):
     path = tmp_path / helpmod.HANDBOOK_NAME
     path.write_text("# Alt\n\n## Erstes {#abschnitt-1}\n", encoding="utf-8")

@@ -662,6 +662,10 @@ def _options_for(widget: tk.Misc, pal: Palette) -> dict[str, str]:
             "foreground": pal.text,
             "insertbackground": pal.text,
             "selectbackground": pal.select_bg,
+            "selectforeground": pal.text,
+            # Markierung ohne Fokus (Tk-Vorgabe: helles Grau, im dunklen Schema
+            # unlesbar).
+            "inactiveselectbackground": pal.select_bg,
             "highlightbackground": pal.border,
             "highlightcolor": pal.accent,
         }

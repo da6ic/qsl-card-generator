@@ -167,6 +167,15 @@ def test_restyle_tree_colors_classic_widgets(root):
     assert canvas.cget("background") == theme.LIGHT.bg
 
 
+def test_text_selection_without_focus_follows_the_theme(root):
+    """Tks Vorgabe für die unfokussierte Markierung ist ein helles Grau."""
+    text = tk.Text(root)
+    for pal in (theme.DARK, theme.LIGHT):
+        theme.restyle_tree(root, pal)
+        assert text.cget("inactiveselectbackground") == pal.select_bg
+        assert text.cget("selectforeground") == pal.text
+
+
 def test_listbox_has_padding_and_no_black_border(root):
     """Zustellwege-Liste: 1-px-Ring in Rahmenfarbe, Text mit Abstand dazu.
     `relief="solid"` malte unter X11 einen schwarzen Rand zusätzlich."""

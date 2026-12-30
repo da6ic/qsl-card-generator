@@ -10,6 +10,13 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
   ziehen. Was kein lesbares Bild ist, wird gemeldet und ersetzt das bisherige nicht.
 
 ### Behoben
+- **Handbuch im dunklen Farbschema lesbar.** Markierter Text wurde ohne Fokus
+  auf hellgrauem Grund mit heller Schrift gezeigt, also unsichtbar: nach einem
+  Klick ins Handbuch stand dort eine helle Fläche nur mit Überschriften und
+  Verweisen. Die Markierung hat jetzt in beiden Schemata die Auswahlfarbe.
+- **Handbuch springt nicht mehr nach oben.** Zog man beim Anklicken die Maus
+  ein Stück über den Rand, scrollte das Handbuch von selbst bis zum Anfang und
+  markierte dabei alles.
 - **Abgebrochener Lookup**: nicht mehr abgefragte Stationen standen still auf
   „Büro, Drucken: Ja". Jetzt zeigen sie Via „offen" und werden erst gedruckt,
   wenn sie nachgeholt oder von Hand freigegeben sind.

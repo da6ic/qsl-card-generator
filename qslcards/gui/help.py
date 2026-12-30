@@ -358,6 +358,11 @@ class HelpWindow(tk.Toplevel):
         self.scroll.grid(row=0, column=2, sticky="ns")
         self.text.configure(yscrollcommand=self._on_yview)
         bind_wheel(self.text, self._on_text_wheel)
+        # Kein Selbst-Scrollen beim Markieren: Zieht man mit gedrückter Taste
+        # über den Rand, scrollt Tk von sich aus weiter — beim Anklicken mit
+        # leichter Bewegung sprang das Handbuch so bis ganz nach oben und
+        # markierte dabei alles. Markieren im sichtbaren Bereich geht weiter.
+        self.text.bind("<B1-Leave>", lambda _e: "break")
 
         body.bind("<Configure>", self._on_body_configure)
         body.columnconfigure(1, weight=1)
@@ -446,6 +451,9 @@ class HelpWindow(tk.Toplevel):
             insertbackground=palette.surface,  # kein blinkender Cursor im Lesetext
             selectbackground=palette.select_bg,
             selectforeground=palette.text,
+            # Markierung ohne Fokus: Tk nimmt sonst ein helles Grau — im dunklen
+            # Schema hell auf hell, der markierte Text war unsichtbar.
+            inactiveselectbackground=palette.select_bg,
             highlightbackground=palette.border,
             highlightcolor=palette.border,
         )
