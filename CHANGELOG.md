@@ -3,11 +3,16 @@
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 Versionsnummern setzt `scripts/release.py`, nie die Hand.
 
-## [Unveröffentlicht]
+## [0.4.4] – 2026-12-30
 
 ### Neu
 - **Frontbild per Drag & Drop**: die Bilddatei einfach auf den Bereich „Frontbild"
   ziehen. Was kein lesbares Bild ist, wird gemeldet und ersetzt das bisherige nicht.
+- **„PDF erzeugen" unten rechts** in der Leiste, an der Stelle von „Weiter" —
+  im letzten Schritt muss man nicht mehr danach suchen.
+- **Die Oberfläche passt sich der Fenstergröße an**: Texte brechen um, Bereiche
+  rücken untereinander, auch im kleinsten Fenster (440 × 360) wird nichts
+  abgeschnitten.
 
 ### Behoben
 - **Handbuch im dunklen Farbschema lesbar.** Markierter Text wurde ohne Fokus
