@@ -13,7 +13,8 @@
 #
 # Benötigt: dpkg-deb, rpmbuild (Paket `rpm`), für das AppImage zusätzlich
 # `appimagetool` im PATH oder in $APPIMAGETOOL. Fehlt es, wird das AppImage
-# übersprungen (mit Hinweis), die anderen beiden entstehen trotzdem.
+# übersprungen (mit Hinweis), die anderen beiden entstehen trotzdem. Mit
+# $APPIMAGE_RUNTIME nimmt es diesen Startteil, statt den neuesten zu laden.
 #
 # Signieren (optional): Ist $GPG_KEY_ID gesetzt und der Schlüssel im gpg-Agent,
 # wird das .rpm signiert. Das .deb wird bewusst **nicht** einzeln signiert —
@@ -215,7 +216,8 @@ EOF
     local target="$OUT/$APP_NAME-$VERSION-x86_64.AppImage"
     # APPIMAGE_EXTRACT_AND_RUN: appimagetool ist selbst ein AppImage und
     # bräuchte sonst FUSE — das gibt es in Containern und CI-Läufern nicht.
-    ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$tool" --no-appstream "$appdir" "$target" >/dev/null
+    ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$tool" --no-appstream \
+        ${APPIMAGE_RUNTIME:+--runtime-file "$APPIMAGE_RUNTIME"} "$appdir" "$target" >/dev/null
     chmod 755 "$target"
     echo "AppImage: $target"
 }

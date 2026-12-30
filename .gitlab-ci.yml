@@ -1,10 +1,34 @@
-# Tests + Ruff bei jedem Push (Bewertung 3.3).
+# GitLab ist die Hauptstelle: hier laufen die Tests und hier entstehen die
+# Releases. Ein Versions-Tag (vX.Y.Z) löst aus:
 #
-# Wichtig ist Tk 9: unter Tk 8.6 fehlen die SVG-Symbole der Vorschau (deren
-# Tests werden dort übersprungen). Das Debian-Python im Image bringt nur Tk 8.6 mit, deshalb
-# holt `uv` ein eigenständiges CPython (python-build-standalone, Tk 9).
-stages: [test]
+#   test ─┐
+#   linux ├─> gitlab, github, darc   Release auf allen drei Seiten
+#   windows ┘        │
+#                    └─> GitHub baut den Mac und aktualisiert apt/dnf
+#                        (.github/workflows/release.yml)
+#   mac-dateien      holt die Mac-Dateien später von GitHub nach
+#
+# Bei jedem Push auf den Hauptzweig bringt „kopie" GitHub und git.darc.de auf
+# denselben Stand. Von Hand gestartet (Build ▸ Pipelines ▸ New pipeline) wird
+# nur gebaut, nichts veröffentlicht.
+#
+# Einzurichten: packaging/repo/README.md (zwei Zugangstoken als Variablen, Tags
+# v* schützen).
 
+stages: [test, bauen, veroeffentlichen, nachreichen]
+
+workflow:
+  rules:
+    # Kein doppelter Lauf für einen Zweig mit offenem Merge Request.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+
+# Tk 9 ist Pflicht: unter Tk 8.6 fehlen die SVG-Symbole der Vorschau. Das
+# Debian-Python im Image bringt nur Tk 8.6 mit, deshalb holt `uv` ein
+# eigenständiges CPython (python-build-standalone, Tk 9).
 test:
   stage: test
   image: ghcr.io/astral-sh/uv:python3.12-bookworm
@@ -12,16 +36,100 @@ test:
     UV_PYTHON_PREFERENCE: only-managed
     UV_CACHE_DIR: .uv-cache
   cache:
-    key: uv-$CI_COMMIT_REF_SLUG
+    key: uv
     paths: [.uv-cache]
   before_script:
-    - apt-get update -qq && apt-get install -y -qq xvfb xauth libx11-6 >/dev/null
+    # libxcursor1 braucht tkdnd (Drag & Drop), sonst scheitert dessen Test.
+    - apt-get update -qq && apt-get install -y -qq xvfb xauth libx11-6 libxcursor1 >/dev/null
     - uv python install 3.12
     - uv venv -p 3.12 .venv
-    - uv pip install -p .venv -e ".[dev]" pytest-cov
+    - uv pip install -p .venv -e ".[dev]"
     - .venv/bin/python -c "import tkinter; assert tkinter.TkVersion >= 9.0, tkinter.TkVersion"
   script:
     - .venv/bin/python -m ruff check qslcards tests scripts
     - .venv/bin/python -m black --check qslcards tests scripts
     - .venv/bin/python -m mypy
     - xvfb-run -a .venv/bin/python -m pytest -q -p no:cacheprovider
+
+.bauen:
+  stage: bauen
+  needs: []
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+linux:
+  extends: .bauen
+  image: ubuntu:22.04
+  script:
+    - packaging/linux/ci_build.sh
+  artifacts:
+    paths: [dist/pakete/]
+    expire_in: 2 weeks
+
+windows:
+  extends: .bauen
+  tags: [saas-windows-medium-amd64]
+  script:
+    - powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\ci_build.ps1
+  artifacts:
+    paths: ["dist/*-setup.exe"]
+    expire_in: 2 weeks
+
+# --- Verteilen (scripts/distribute.py, nur Standardbibliothek und git) --------
+.verteilen:
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm
+  variables:
+    GIT_DEPTH: "0"
+
+.release:
+  extends: .verteilen
+  stage: veroeffentlichen
+  needs: [test, linux, windows]
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - python3 scripts/distribute.py release "$CI_JOB_NAME" dist/pakete/* dist/*-setup.exe
+
+gitlab:
+  extends: .release
+
+github:
+  extends: .release
+
+# Ist git.darc.de gerade nicht erreichbar, bleibt das Release trotzdem gültig;
+# der Job lässt sich später neu starten.
+darc:
+  extends: .release
+  allow_failure: true
+
+kopie:
+  extends: .verteilen
+  stage: veroeffentlichen
+  needs: [test]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+  parallel:
+    matrix:
+      - ZIEL: [github, darc]
+  allow_failure: true
+  script:
+    - python3 scripts/distribute.py branch "$ZIEL"
+
+# GitHub baut den Mac erst, wenn das Release dort liegt, und teilt Mac-Rechner
+# manchmal spät zu. Fehlen die Dateien nach der Wartezeit noch, scheitert der
+# Job mit einer klaren Meldung und lässt sich einfach neu starten.
+mac-dateien:
+  extends: .verteilen
+  stage: nachreichen
+  needs: [gitlab, github]
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: delayed
+      start_in: 30 minutes
+  allow_failure: true
+  parallel:
+    matrix:
+      - ZIEL: [gitlab, darc]
+  script:
+    - python3 scripts/distribute.py mac "$ZIEL"

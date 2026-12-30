@@ -1,18 +1,18 @@
-# Baut bei einem Versions-Tag (v0.4.0, …) die auslieferbaren Programme für alle
-# drei Systeme, legt sie als GitHub-Release ab und aktualisiert das signierte
-# APT-/DNF-Repository auf GitHub Pages.
+# Der GitHub-Teil eines Releases. Gebaut und veröffentlicht wird auf GitLab
+# (.gitlab-ci.yml): dort entstehen die Linux-Pakete und der Windows-Installer,
+# und von dort wird das Release hier angelegt. Sobald es sichtbar ist, macht
+# dieser Ablauf den Rest, den GitLab nicht kann:
 #
-#   Windows   QSL-Karten-Generator-<v>-windows-x64-setup.exe (Installer, kein ZIP)
-#   macOS     QSL-Karten-Generator-<v>-macos-arm64.dmg/.zip  (Apple Silicon)
-#   Linux     QSL-Karten-Generator-<v>-x86_64.AppImage
-#             qsl-karten-generator_<v>_amd64.deb             (Debian/Ubuntu)
-#             qsl-karten-generator-<v>-1.x86_64.rpm          (Fedora)
-#             QSL-Karten-Generator-<v>-linux-x86_64.tar.gz
+#   macos        baut QSL-Karten-Generator-<v>-macos-arm64.dmg/.zip und hängt
+#                sie ans Release (GitLab holt sie sich von hier)
+#   checksums    ergänzt SHA256SUMS.txt um die Mac-Dateien
+#   repository   signiert das .rpm und aktualisiert die APT-/DNF-Paketquelle
+#                auf GitHub Pages — ihre Adresse steht bei allen Anwendern in
+#                den Einstellungen und darf deshalb nicht umziehen
 #
-# Der Tag entsteht wie bisher mit `scripts/release.py`; hochgeladen wird er mit
-# `git push origin vX.Y.Z`. Von Hand („Run workflow") gestartet, baut der
-# Workflow nur und hängt die Dateien als Artefakte an den Lauf — ohne Release
-# und ohne Repository-Update. So lässt sich ein Stand vorab ausprobieren.
+# Notweg, falls GitLab ausfällt: von Hand („Run workflow") gestartet baut der
+# Ablauf wie früher alles selbst. Mit „release_tag" hängt er die Dateien an ein
+# Release, mit „publish_repo" aktualisiert er die Paketquelle.
 #
 # Tk 9 ist überall Pflicht (sonst fehlen die SVG-Symbole der Vorschautabelle);
 # `scripts/build_app.py` bricht mit Tk 8.6 von selbst ab.
@@ -24,8 +24,8 @@
 name: release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       publish_repo:
@@ -70,6 +70,7 @@ jobs:
 
   linux:
     name: Linux (AppImage, .deb, .rpm)
+    if: github.event_name == 'workflow_dispatch'
     needs: version
     # Ubuntu 22.04 = glibc 2.35: das älteste noch verfügbare Abbild. PyInstaller
     # bündelt keine glibc, das Ergebnis läuft nur auf Systemen mit mindestens
@@ -125,6 +126,7 @@ jobs:
 
   windows:
     name: Windows (x64)
+    if: github.event_name == 'workflow_dispatch'
     needs: version
     runs-on: windows-2022
     steps:
@@ -203,7 +205,7 @@ jobs:
             dist/*.zip
           if-no-files-found: error
       - name: Ans Release hängen
-        if: github.ref_type == 'tag' || inputs.release_tag != ''
+        if: github.event_name == 'release' || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
@@ -216,7 +218,7 @@ jobs:
     name: GitHub-Release
     # Von Hand mit „release_tag" lassen sich die Dateien an ein bestehendes
     # Release nachreichen, etwa wenn der Tag-Lauf an einem Läufer hing.
-    if: github.ref_type == 'tag' || inputs.release_tag != ''
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     # Bewusst ohne macOS: der Mac-Job hängt seine Dateien selbst an.
     needs: [version, linux, windows]
     runs-on: ubuntu-24.04
@@ -240,36 +242,39 @@ jobs:
 
   checksums:
     name: Prüfsummen mit macOS
-    # SHA256SUMS.txt aus dem Job „release" kennt nur Linux und Windows, weil der
-    # Mac-Job seine Dateien selbst anhängt (siehe oben). Sobald beide fertig
-    # sind, wird die Datei für alle Dateien neu geschrieben und ersetzt.
-    # Scheitert macOS, bleibt es bei Linux und Windows.
-    if: always() && needs.release.result == 'success'
-    needs: [version, release, macos]
+    # SHA256SUMS.txt am Release kennt erst nur Linux und Windows. Sobald der Mac
+    # fertig ist, wird sie für alle Dateien neu geschrieben. GitLab wartet auf
+    # genau diese Zeilen, bevor es die Mac-Dateien abholt. Scheitert macOS,
+    # bleibt es bei Linux und Windows.
+    if: >-
+      !cancelled() && needs.macos.result == 'success' &&
+      (github.event_name == 'release' || needs.release.result == 'success')
+    needs: [release, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: files
-          pattern: "{linux,windows,macos}"
-          merge-multiple: true
-      - run: cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - name: SHA256SUMS.txt ersetzen
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: gh release upload "$TAG" files/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+      - run: gh release download "$TAG" --dir files --repo "$GITHUB_REPOSITORY"
+      # Erst prüfen, dass die Dateien von GitLab unverändert ankamen (ohne Mac:
+      # nach einem Neustart stünden dort noch die Summen des ersten Baus).
+      - run: cd files && grep -v macos SHA256SUMS.txt | sha256sum --check
+      - run: cd files && rm SHA256SUMS.txt && sha256sum * > ../SHA256SUMS.txt && cat ../SHA256SUMS.txt
+      - run: gh release upload "$TAG" SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
 
   repository:
     name: APT-/DNF-Repository (GitHub Pages)
     # Von Hand mit „publish_repo" lässt sich die Paketquelle ohne neuen Tag
     # nachholen, etwa wenn die Veröffentlichung an einer Störung scheiterte.
-    if: github.ref_type == 'tag' || inputs.publish_repo
+    if: >-
+      !cancelled() && needs.version.result == 'success' &&
+      (github.event_name == 'release' || (inputs.publish_repo && needs.linux.result == 'success'))
     needs: [version, linux]
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -277,17 +282,33 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/download-artifact@v4
         with:
           name: linux
           path: pakete
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils createrepo-c
+      - name: Pakete vom Release holen
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release download "$TAG" --dir pakete --repo "$GITHUB_REPOSITORY" \
+            --pattern '*.deb' --pattern '*.rpm' --pattern SHA256SUMS.txt
+          (cd pakete && sha256sum --check --ignore-missing SHA256SUMS.txt && rm SHA256SUMS.txt)
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils createrepo-c rpm
       - name: Signierschlüssel laden
         env:
           GPG_PRIVATE_KEY: ${{ secrets.REPO_GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.REPO_GPG_PASSPHRASE }}
           REQUIRE_KEY: "1"
         run: packaging/repo/import_key.sh
+      # dnf verlangt ein signiertes .rpm (gpgcheck=1); von GitLab kommt es ohne
+      # Signatur, weil der Schlüssel nur hier liegt.
+      # `__gpg`: rpm sucht unter Ubuntu 24.04 sonst /usr/bin/gpg2.
+      - run: >-
+          rpmsign --addsign --define "_gpg_name $GPG_KEY_ID"
+          --define "__gpg $(command -v gpg)" pakete/*.rpm
       - id: pages
         uses: actions/configure-pages@v5
       - name: Repository bauen

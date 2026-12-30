@@ -76,6 +76,9 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
 - Eine zu lang eingefügte Bemerkung wird auf 80 Zeichen gekürzt statt verworfen.
 
 ### Geändert
+- Gebaut wird jetzt auf GitLab; die Releases erscheinen auch auf GitHub und
+  git.darc.de. Das Mac-Programm und die Paketquelle für apt/dnf kommen weiter von
+  GitHub, für Anwender ändert sich nichts.
 - **„PDF erzeugen" steht im letzten Schritt unten rechts**, an derselben Stelle wie
   sonst „Weiter".
 - **Die Oberfläche passt sich der Fenstergröße an**: Texte brechen um, Blöcke

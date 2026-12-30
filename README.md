@@ -269,12 +269,11 @@ viel: scheitert der Build, wird die Versionszeile zurückgesetzt und die
 Arbeitskopie ist wieder sauber — statt eines Tags für eine Fassung, die es nie
 gab.
 
-**Veröffentlicht wird über GitHub Actions** (`.github/workflows/release.yml`).
-Sobald der Tag hochgeladen ist (`git push origin vX.Y.Z`, oder auf GitHub unter
-*Releases ▸ Draft a new release* mit einem neuen Tag), baut der Workflow auf je
-einem Windows-, macOS- und Linux-Läufer alle Dateien, legt sie samt
-`SHA256SUMS.txt` als Release ab und aktualisiert die signierte apt-/dnf-
-Paketquelle auf GitHub Pages:
+**Veröffentlicht wird über GitLab** (`.gitlab-ci.yml`). Sobald der Tag dort
+hochgeladen ist (`git push origin vX.Y.Z`), baut GitLab die Linux-Pakete und den
+Windows-Installer und legt das Release samt `SHA256SUMS.txt` auf GitLab, GitHub
+und git.darc.de an. GitHub baut danach das Mac-Programm und aktualisiert die
+signierte apt-/dnf-Paketquelle auf GitHub Pages:
 
 | Datei | Für |
 |---|---|
@@ -285,10 +284,9 @@ Paketquelle auf GitHub Pages:
 | `…-x86_64.AppImage` | andere Linux-Systeme |
 | `…-linux-x86_64.tar.gz` | Linux ohne Paketverwaltung |
 
-Von Hand gestartet (*Actions ▸ release ▸ Run workflow*) baut er nur und hängt
-die Dateien an den Lauf — zum Ausprobieren vor einem Release. Mit dem Haken
-`publish_repo` veröffentlicht er dabei die Paketquelle neu. Was einmalig
-einzurichten ist (Signierschlüssel, Pages), steht in `packaging/repo/README.md`.
+Zum Ausprobieren ohne Release: auf GitLab *Build ▸ Pipelines ▸ New pipeline*.
+Was einmalig einzurichten ist (Token, Signierschlüssel, Pages) und was zu tun
+ist, wenn GitLab ausfällt, steht in `packaging/repo/README.md`.
 
 Lokal baut `release.py` bzw. `build_app.py` nur für das eigene System.
 **Cross-Compile gibt es nicht** — PyInstaller bündelt den Interpreter, unter dem

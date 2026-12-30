@@ -145,11 +145,13 @@ scripts/
   preview_card.py         # Karten-Preview als PDF (`--4up [RAND_MM]` = A4-Bogen)
   make_icon.py            # app_icon.svg -> PNG (16–1024) + .ico + .icns
   build_app.py            # auslieferbare Anwendung bauen + verpacken
+  distribute.py           # Code und Releases von GitLab auf GitHub/git.darc.de
   release.py              # Version anheben -> Tests -> bauen -> Commit + Tag
   mock_wavelog.py         # Mini-Wavelog (API v2) zum Ausprobieren/Testen
   wavelog_check.py        # Prüfung gegen eine ECHTE Instanz (Bericht als Fixture)
-.github/workflows/        # CI (ruff, black, mypy, pytest mit Tk 9) + release.yml
-.gitlab-ci.yml            #   dieselbe Prüfung für GitLab
+.gitlab-ci.yml            # Hauptstelle: Tests, Linux-/Windows-Bau, Releases verteilen
+.github/workflows/        # Tests + release.yml (Mac-Bau, apt/dnf; startet durch das Release)
+.forgejo/workflows/       # nur eine README: hält auf git.darc.de alle Abläufe an
 CHANGELOG.md              # Änderungen je Version (Pflege bei jedem Release)
 packaging/
   qslcards.spec           # PyInstaller: eine Spec für alle drei Plattformen
@@ -1337,8 +1339,22 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
 - **Echtes Wavelog**: laut CHANGELOG vor 0.4.0 geprüft; der Bericht von
   `scripts/wavelog_check.py` liegt aber nicht als Fixture in
   `tests/test_wavelog.py`. Nach Änderungen am Client erneut laufen lassen.
-- **CI**: GitHub-Workflow (das Projekt liegt auf GitHub) und `.gitlab-ci.yml`; beide holen
-  per `uv` ein Python mit **Tk 9** und brechen ab, wenn es Tk 8.6 ist.
+- **CI**: `.gitlab-ci.yml` und der GitHub-Workflow holen beide per `uv` ein Python
+  mit **Tk 9** und brechen ab, wenn es Tk 8.6 ist.
+
+**Bauen auf GitLab, verteilen auf drei Seiten (Entscheidung von Meister, 30.12.2026)**
+- GitLab baut Linux und Windows, GitHub den Mac. Ablauf und Einrichtung stehen in
+  `packaging/repo/README.md`, das Verteilen in `scripts/distribute.py`.
+- **Das Release auf GitHub entsteht als Entwurf** und wird erst mit allen Dateien
+  veröffentlicht: `release: published` startet Mac-Bau und Paketquelle. Deshalb
+  braucht es ein eigenes Token, mit dem `GITHUB_TOKEN` startet GitHub nichts.
+- **Die Paketquelle bleibt auf GitHub Pages**: ihre Adresse steht bei allen
+  Anwendern. Das `.rpm` wird erst dort signiert; `rpmsign` braucht unter Ubuntu
+  24.04 `--define "__gpg …"`, sonst sucht es `/usr/bin/gpg2`.
+- **Forgejo nimmt `.github/workflows`, sobald `.forgejo/workflows` fehlt** (mit
+  Forgejo 17.0.5 nachgestellt). Ein Ordner nur mit README genügt als Bremse.
+- tkdnd braucht `libxcursor1`; im CI-Container muss es dazu, sonst scheitert der
+  Drag-&-Drop-Test.
 
 **AppImage auf Fedora Kinoite (0.4.2, gefunden am 2026-11-27)**
 - **Das AppImage 0.4.2 startete auf einem frischen Fedora Kinoite gar nicht** —
@@ -1396,7 +1412,8 @@ Für Auto-Sync-Tests `app.CONFIG_PATH` auf einen Temp-Pfad setzen, um die echte
   `file://`-Adressen, wie ein Dateimanager) funktioniert.
 
 **Workflow-Konventionen**
-- Gearbeitet wird auf GitHub: Branch von `main`, dann Pull Request.
+- Gearbeitet wird auf GitLab: Branch von `main`, dann Merge Request. GitHub und
+  git.darc.de bekommen Kopien; dort nichts direkt ändern, sonst scheitert `kopie`.
   **Nicht selbst committen** — erst nach Review; committen,
   wenn der Nutzer die nächste Aufgabe vorschlägt. Commit-Messages Deutsch, Präfixe
   `feat/fix/docs/chore`, GUI-Zwischenstände als **WIP** markieren.
