@@ -238,6 +238,30 @@ jobs:
           files: files/*
           generate_release_notes: true
 
+  checksums:
+    name: Prüfsummen mit macOS
+    # SHA256SUMS.txt aus dem Job „release" kennt nur Linux und Windows, weil der
+    # Mac-Job seine Dateien selbst anhängt (siehe oben). Sobald beide fertig
+    # sind, wird die Datei für alle Dateien neu geschrieben und ersetzt.
+    # Scheitert macOS, bleibt es bei Linux und Windows.
+    if: always() && needs.release.result == 'success'
+    needs: [version, release, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          pattern: "{linux,windows,macos}"
+          merge-multiple: true
+      - run: cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: SHA256SUMS.txt ersetzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: gh release upload "$TAG" files/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+
   repository:
     name: APT-/DNF-Repository (GitHub Pages)
     # Von Hand mit „publish_repo" lässt sich die Paketquelle ohne neuen Tag

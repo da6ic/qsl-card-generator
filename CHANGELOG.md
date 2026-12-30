@@ -17,6 +17,7 @@ Versionsnummern setzt `scripts/release.py`, nie die Hand.
 - **Handbuch springt nicht mehr nach oben.** Zog man beim Anklicken die Maus
   ein Stück über den Rand, scrollte das Handbuch von selbst bis zum Anfang und
   markierte dabei alles.
+- Release: `SHA256SUMS.txt` enthält jetzt auch die macOS-Dateien (`.dmg`, `.zip`).
 - **Abgebrochener Lookup**: nicht mehr abgefragte Stationen standen still auf
   „Büro, Drucken: Ja". Jetzt zeigen sie Via „offen" und werden erst gedruckt,
   wenn sie nachgeholt oder von Hand freigegeben sind.
