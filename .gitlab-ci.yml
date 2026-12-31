@@ -29,9 +29,14 @@ workflow:
 # Tk 9 ist Pflicht: unter Tk 8.6 fehlen die SVG-Symbole der Vorschau. Das
 # Debian-Python im Image bringt nur Tk 8.6 mit, deshalb holt `uv` ein
 # eigenständiges CPython (python-build-standalone, Tk 9).
+#
+# Die Punktversion ist fest: das Tk aus 3.12.12 verträgt sich nicht mit tkdnd
+# (Drag & Drop), Python stürzt beim Start des Fensters ab („Aborted"). Dieses Tk
+# hat ein eigenes libX11 eingebaut, tkdnd nimmt das vom System. Die fertigen
+# Pakete betrifft das nicht, sie bekommen ein anderes Tk (tk_xft.sh).
 test:
   stage: test
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm
+  image: python:3.12-bookworm
   variables:
     UV_PYTHON_PREFERENCE: only-managed
     UV_CACHE_DIR: .uv-cache
@@ -41,8 +46,9 @@ test:
   before_script:
     # libxcursor1 braucht tkdnd (Drag & Drop), sonst scheitert dessen Test.
     - apt-get update -qq && apt-get install -y -qq xvfb xauth libx11-6 libxcursor1 >/dev/null
-    - uv python install 3.12
-    - uv venv -p 3.12 .venv
+    - pip install -q --root-user-action=ignore uv==0.14.0
+    - uv python install 3.12.13
+    - uv venv -p 3.12.13 .venv
     - uv pip install -p .venv -e ".[dev]"
     - .venv/bin/python -c "import tkinter; assert tkinter.TkVersion >= 9.0, tkinter.TkVersion"
   script:
@@ -78,7 +84,7 @@ windows:
 
 # --- Verteilen (scripts/distribute.py, nur Standardbibliothek und git) --------
 .verteilen:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm
+  image: python:3.12-bookworm
   variables:
     GIT_DEPTH: "0"
 
